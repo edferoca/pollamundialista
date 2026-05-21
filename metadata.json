@@ -1,0 +1,6 @@
+{
+  "name": "Polla Mundialista 2026",
+  "description": "Web App móvil para realizar predicciones de partidos de fútbol y guardarlas en Supabase mediante WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
