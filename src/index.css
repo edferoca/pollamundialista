@@ -1,0 +1,52 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "Helvetica Neue", sans-serif;
+  --font-display: "Outfit", sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+  
+  --color-dashboard-bg: #020906;
+  --color-sidebar-bg: #030f0a;
+  --color-card-bg: #04140d;
+  --color-accent-gold: #ebd635;
+  --color-border-tech: #0c2d1b;
+  --color-[#ebd635]: #ebd635;
+}
+
+@layer base {
+  body {
+    background-color: #020906;
+    color: #e2e8f0;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.bg-stadium-pitch {
+  background-color: #062d16;
+  background-image: 
+    radial-gradient(circle at 50% 0%, rgba(16, 185, 129, 0.38) 0%, rgba(2, 23, 11, 0.97) 100%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.015) 0px, rgba(255, 255, 255, 0.015) 120px, rgba(0, 0, 0, 0.12) 120px, rgba(0, 0, 0, 0.12) 240px);
+  position: relative;
+  overflow: hidden;
+}
+
+.bg-stadium-pitch::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+  background-image: 
+    radial-gradient(circle at 50% 20%, transparent 150px, rgba(255, 255, 255, 0.08) 150px, rgba(255, 255, 255, 0.08) 152px, transparent 152px),
+    linear-gradient(to right, transparent 49.8%, rgba(255, 255, 255, 0.08) 49.8%, rgba(255, 255, 255, 0.08) 50.2%, transparent 50.2%);
+  background-size: 100% 100%;
+  opacity: 1;
+  z-index: 0;
+}
+
+
+
