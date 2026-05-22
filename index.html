@@ -34,13 +34,13 @@
           <p class="text-[9px] text-emerald-500 font-mono font-bold tracking-widest uppercase">Partidos Cargados en Local</p>
         </div>
       </div>
-      <div id="whatsapp-indicator" class="hidden items-center bg-emerald-950/50 border border-emerald-500/30 rounded-full px-2.5 py-1 text-[10px] text-emerald-400 font-mono">
+      <div id="whatsapp-indicator" style="display: none;" class="items-center bg-emerald-950/50 border border-emerald-500/30 rounded-full px-2.5 py-1 text-[10px] text-emerald-400 font-mono">
         <span class="w-1.5 h-1.5 bg-emerald-400 rounded-full mr-1.5 animate-pulse"></span>
         <span id="whatsapp-badge-text"></span>
       </div>
     </header>
 
-    <div id="blocked-gate" class="hidden flex-1 flex flex-col items-center justify-center text-center py-8 px-4 my-auto">
+    <div id="blocked-gate" style="display: none;" class="flex-1 flex flex-col items-center justify-center text-center py-8 px-4 my-auto">
       <div class="w-14 h-14 bg-slate-800 border border-slate-700 rounded-2xl flex items-center justify-center text-2xl mb-3">🔒</div>
       <h3 class="font-display font-black text-sm text-yellow-500 mb-1.5 uppercase tracking-wider">Acceso Restringido</h3>
       <p class="text-[11px] text-slate-400 leading-relaxed max-w-xs mb-6">
@@ -56,7 +56,7 @@
       </div>
     </div>
 
-    <main id="app-body" class="flex-grow flex flex-col hidden">
+    <main id="app-body" style="display: none;" class="flex-grow flex flex-col">
       <div class="p-3.5 rounded-2xl border mb-4 bg-slate-800/50 border-slate-700 text-slate-300 text-[11px]">
         ⚽ Selecciona tus opciones para los partidos de hoy. Tu voto se sincronizará directamente.
       </div>
@@ -74,10 +74,9 @@
     // === 🛠️ CONFIGURA SOLO ESTOS DOS DATOS ===
     const SUPABASE_URL = "https://vghmzifbcxewhmpenaul.supabase.co"; 
     const SUPABASE_KEY = "sb_publishable_Q8d1LfKxmERLTJKWFMYx6A_JE2S3qel"; 
-
     // =========================================
 
-    const supabase = (SUPABASE_URL && SUPABASE_KEY) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+    const supabase = (SUPABASE_URL && SUPABASE_KEY && !SUPABASE_KEY.startsWith("TU_")) ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
     let whatsappId = null;
     let userPredictions = {};
 
@@ -110,9 +109,9 @@
           card.innerHTML = `
             <div class="text-[9px] text-slate-500 font-mono mb-2">⚽ Partido #${partido.id}</div>
             <div class="flex items-center justify-between text-center mb-4">
-              <div class="flex-grow"><span class="text-2xl">${flags[partido.equipo_local] || '⚽'}</span><p class="text-xs font-bold text-slate-250 mt-1">${partido.equipo_local}</p></div>
+              <div class="flex-grow"><span class="text-2xl">${flags[partido.equipo_local] || '⚽'}</span><p class="text-xs font-bold text-slate-300 mt-1">${partido.equipo_local}</p></div>
               <div class="px-2.5 bg-slate-800 text-[9px] font-mono rounded text-slate-400 py-0.5">VS</div>
-              <div class="flex-grow"><span class="text-2xl">${flags[partido.equipo_visitante] || '⚽'}</span><p class="text-xs font-bold text-slate-250 mt-1">${partido.equipo_visitante}</p></div>
+              <div class="flex-grow"><span class="text-2xl">${flags[partido.equipo_visitante] || '⚽'}</span><p class="text-xs font-bold text-slate-300 mt-1">${partido.equipo_visitante}</p></div>
             </div>
             <div class="grid grid-cols-3 gap-2" id="group-${partido.id}">
               <button onclick="savePrediction(${partido.id}, 'LOCAL')" class="rounded-xl py-2 px-1 text-[10px] font-bold border transition ${currentSelection === 'LOCAL' ? 'bg-emerald-600 border-emerald-500 text-white' : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'}">Gana 1</button>
@@ -165,10 +164,9 @@
 
       if (userParam && userParam.trim() !== '') {
         whatsappId = userParam.trim();
-        document.getElementById('app-body').classList.remove('hidden');
-        document.getElementById('blocked-gate').classList.add('hidden');
-        document.getElementById('whatsapp-indicator').classList.remove('hidden');
-        document.getElementById('whatsapp-indicator').classList.add('flex');
+        document.getElementById('app-body').style.display = 'flex';
+        document.getElementById('blocked-gate').style.display = 'none';
+        document.getElementById('whatsapp-indicator').style.display = 'flex';
         document.getElementById('whatsapp-badge-text').innerText = '+' + whatsappId;
         
         // Cargar apuestas previas si existen
@@ -182,8 +180,8 @@
             });
         }
       } else {
-        document.getElementById('app-body').classList.add('hidden');
-        document.getElementById('blocked-gate').classList.remove('hidden');
+        document.getElementById('app-body').style.display = 'none';
+        document.getElementById('blocked-gate').style.display = 'flex';
       }
 
       renderApp();
