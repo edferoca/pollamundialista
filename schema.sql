@@ -111,3 +111,9 @@ ON perfiles FOR ALL
 USING (true)
 WITH CHECK (true);
 
+-- Otorgar privilegios públicos explícitos para que la API de Supabase (anon y authenticated) acceda sin restricciones
+GRANT ALL ON TABLE perfiles TO anon;
+GRANT ALL ON TABLE perfiles TO authenticated;
+GRANT ALL ON TABLE perfiles TO service_role;
+
+
