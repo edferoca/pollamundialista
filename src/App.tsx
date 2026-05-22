@@ -988,53 +988,75 @@ export default function App() {
                           </div>
 
                           {/* Equipos */}
-                          <div className="flex items-center justify-between gap-1 mb-3.5 select-none py-1">
+                          <div className="flex items-center justify-between gap-3 mb-3.5 select-none py-1">
                             
                             {/* Equipo Local */}
-                            <div className="flex-1 flex flex-col items-center justify-center text-center">
+                            <button
+                              type="button"
+                              onClick={() => viewMode !== 'resultados' && handleMakePrediction(partido.id, 'LOCAL')}
+                              disabled={savingApuesta !== null || viewMode === 'resultados'}
+                              className={`flex-1 flex flex-col items-center justify-center text-center p-3 sm:p-4 rounded-2xl border transition-all duration-300 outline-none ${
+                                viewMode !== 'resultados' ? 'cursor-pointer active:scale-95 hover:border-[#354359]' : 'cursor-default'
+                              } ${
+                                currentSelection === 'LOCAL'
+                                  ? 'border-emerald-500 bg-emerald-500/10 text-emerald-400 shadow-lg shadow-emerald-500/10 scale-[1.02]'
+                                  : 'border-[#1e2633] bg-[#0c121a]/80 text-[#d1d5db]'
+                              }`}
+                            >
                               <span className="text-3xl mb-1 filter drop-shadow">
                                 {getFlagEmoji(partido.equipo_local)}
                               </span>
                               <span className="font-mono font-bold text-xs text-slate-200 tracking-tight leading-none uppercase">
                                 {getTeamInitials(partido.equipo_local)}
                               </span>
-                              <span className="text-[9px] text-gray-400 mt-1 truncate max-w-[85px]" title={partido.equipo_local}>
+                              <span className="text-[9.5px] text-gray-400 mt-1.5 truncate max-w-[85px]" title={partido.equipo_local}>
                                 {partido.equipo_local}
                               </span>
-                            </div>
+                            </button>
 
                             {/* Resultados en modo marcador VS pronósticos */}
                             {viewMode === 'resultados' && partido.estado === 'finalizado' ? (
-                              <div className="flex flex-col items-center justify-center px-4 min-w-[75px]">
-                                <div className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 shadow-md px-3 py-1 rounded-xl">
+                              <div className="flex flex-col items-center justify-center px-1 min-w-[65px] shrink-0">
+                                <div className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 shadow-md px-2.5 py-1 rounded-xl">
                                   <span className="font-mono font-black text-sm text-[#ebd635]">{score.L}</span>
                                   <span className="text-gray-400 font-extrabold text-[10px]">:</span>
                                   <span className="font-mono font-black text-sm text-[#ebd635]">{score.V}</span>
                                 </div>
-                                <span className="text-[7.5px] font-mono uppercase text-emerald-400 font-bold mt-1 tracking-wider bg-emerald-500/10 border border-emerald-500/20 px-1.5 rounded">
+                                <span className="text-[7.5px] font-mono uppercase text-emerald-400 font-bold mt-1 tracking-wider bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 rounded">
                                   Finalizado
                                 </span>
                               </div>
                             ) : (
-                              <div className="flex flex-col items-center justify-center px-4 self-center">
-                                <span className="text-[9px] font-mono px-2.5 py-0.5 rounded-md bg-[#121921] border border-[#1e2733] text-gray-400 font-black tracking-wider">
+                              <div className="flex flex-col items-center justify-center px-1 shrink-0">
+                                <span className="text-[9px] font-mono px-2.5 py-1.5 rounded-md bg-[#121921] border border-[#1e2733] text-gray-400 font-black tracking-wider">
                                   VS
                                 </span>
                               </div>
                             )}
 
                             {/* Equipo Visitante */}
-                            <div className="flex-1 flex flex-col items-center justify-center text-center">
+                            <button
+                              type="button"
+                              onClick={() => viewMode !== 'resultados' && handleMakePrediction(partido.id, 'VISITANTE')}
+                              disabled={savingApuesta !== null || viewMode === 'resultados'}
+                              className={`flex-1 flex flex-col items-center justify-center text-center p-3 sm:p-4 rounded-2xl border transition-all duration-300 outline-none ${
+                                viewMode !== 'resultados' ? 'cursor-pointer active:scale-95 hover:border-[#354359]' : 'cursor-default'
+                              } ${
+                                currentSelection === 'VISITANTE'
+                                  ? 'border-emerald-500 bg-emerald-500/10 text-emerald-400 shadow-lg shadow-emerald-500/10 scale-[1.02]'
+                                  : 'border-[#1e2633] bg-[#0c121a]/80 text-[#d1d5db]'
+                              }`}
+                            >
                               <span className="text-3xl mb-1 filter drop-shadow">
                                 {getFlagEmoji(partido.equipo_visitante)}
                               </span>
                               <span className="font-mono font-bold text-xs text-slate-200 tracking-tight leading-none uppercase">
                                 {getTeamInitials(partido.equipo_visitante)}
                               </span>
-                              <span className="text-[9px] text-gray-400 mt-1 truncate max-w-[85px]" title={partido.equipo_visitante}>
+                              <span className="text-[9.5px] text-gray-400 mt-1.5 truncate max-w-[85px]" title={partido.equipo_visitante}>
                                 {partido.equipo_visitante}
                               </span>
-                            </div>
+                            </button>
 
                           </div>
 
@@ -1077,7 +1099,7 @@ export default function App() {
                                     <span className="text-amber-400">🕒</span>
                                     <span>Tu elección guardada:</span>
                                     <strong className="text-[#ebd635] uppercase ml-1">
-                                      {currentSelection ? `${currentSelection === 'LOCAL' ? '1 (Gana Local)' : currentSelection === 'EMPATE' ? 'X (Empate)' : '2 (Gana Visita)'}` : '❌ SIN APUESTA'}
+                                      {currentSelection ? `${currentSelection === 'LOCAL' ? `Gana ${partido.equipo_local}` : currentSelection === 'EMPATE' ? 'Empate' : `Gana ${partido.equipo_visitante}`}` : '❌ SIN APUESTA'}
                                     </strong>
                                   </div>
                                   <span className="text-amber-400 font-bold bg-amber-400/5 border border-amber-400/20 px-2 py-0.5 rounded text-[8px] uppercase tracking-wider">
@@ -1093,49 +1115,23 @@ export default function App() {
                             
                             // Botones para predecir (1 - X - 2)
                             <div className="flex flex-col gap-1.5 border-t border-[#121820] pt-2.5">
-                              <div className="grid grid-cols-3 gap-2">
+                              <div className="w-full">
                                 
                                 <button
-                                  onClick={() => handleMakePrediction(partido.id, 'LOCAL')}
-                                  disabled={savingApuesta !== null}
-                                  className={`rounded-xl py-2 px-1 text-center font-display text-[10px] uppercase font-bold transition flex flex-col items-center justify-center gap-0.5 cursor-pointer outline-none ${
-                                    currentSelection === 'LOCAL'
-                                      ? 'bg-emerald-600 border border-emerald-500 text-white shadow-emerald-500/10'
-                                      : 'bg-[#121822] text-gray-300 hover:text-white border border-[#1e2632] hover:bg-slate-800/40'
-                                  }`}
-                                >
-                                  <span>Gana Local</span>
-                                  <span className="font-mono text-[11px] font-bold">1</span>
-                                </button>
-
-                                <button
+                                  type="button"
                                   onClick={() => handleMakePrediction(partido.id, 'EMPATE')}
                                   disabled={savingApuesta !== null}
-                                  className={`rounded-xl py-2 px-1 text-center font-display text-[10px] uppercase font-bold transition flex flex-col items-center justify-center gap-0.5 cursor-pointer outline-none ${
+                                  className={`w-full rounded-2xl py-3 px-4 text-center font-display text-[11px] uppercase font-bold tracking-widest transition-all duration-300 cursor-pointer outline-none active:scale-95 shadow-md flex items-center justify-center gap-1.5 ${
                                     currentSelection === 'EMPATE'
-                                      ? 'bg-amber-600 border border-amber-500 text-white shadow-amber-500/10'
-                                      : 'bg-[#121822] text-gray-300 hover:text-[#ebd635] border border-[#1e2632] hover:bg-slate-800/40'
+                                      ? 'bg-emerald-500/10 border-2 border-emerald-500 text-emerald-400 shadow-md shadow-emerald-500/10 font-bold'
+                                      : 'bg-[#121822] text-gray-300 hover:text-[#ebd635] border border-[#1e2632] hover:bg-[#151d2a]'
                                   }`}
                                 >
-                                  <span>Empate</span>
-                                  <span className="font-mono text-[11px] font-bold">X</span>
-                                </button>
-
-                                <button
-                                  onClick={() => handleMakePrediction(partido.id, 'VISITANTE')}
-                                  disabled={savingApuesta !== null}
-                                  className={`rounded-xl py-2 px-1 text-center font-display text-[10px] uppercase font-bold transition flex flex-col items-center justify-center gap-0.5 cursor-pointer outline-none ${
-                                    currentSelection === 'VISITANTE'
-                                      ? 'bg-blue-600 border border-blue-500 text-white shadow-blue-500/10'
-                                      : 'bg-[#121822] text-gray-300 hover:text-white border border-[#1e2632] hover:bg-slate-800/40'
-                                  }`}
-                                >
-                                  <span>Gana Visita</span>
-                                  <span className="font-mono text-[11px] font-bold">2</span>
+                                  <span>🤝 EMPATE</span>
                                 </button>
 
                               </div>
-
+ 
                               {/* Animación indicadora de guardado exitoso */}
                               <AnimatePresence>
                                 {betSaved && (
@@ -1149,13 +1145,13 @@ export default function App() {
                                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                                       <span>✓ Guardado para {whatsappId}:</span>
                                       <strong className="uppercase text-[#ebd635]">
-                                        {currentSelection === 'LOCAL' ? '1 (Local)' : currentSelection === 'EMPATE' ? 'X (Empate)' : '2 (Vista)'}
+                                        {currentSelection === 'LOCAL' ? `Gana ${partido.equipo_local}` : currentSelection === 'EMPATE' ? 'Empate' : `Gana ${partido.equipo_visitante}`}
                                       </strong>
                                     </div>
                                   </motion.div>
                                 )}
                               </AnimatePresence>
-
+ 
                             </div>
                           )}
 
