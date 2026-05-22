@@ -646,7 +646,16 @@ export default function App() {
     'Italia': '🇮🇹', 'Estados Unidos': '🇺🇸', 'Japón': '🇯🇵', 'Marruecos': '🇲🇦',
     'Croacia': '🇭🇷', 'Portugal': '🇵🇹', 'Uruguay': '🇺🇾', 'Canadá': '🇨🇦',
     'Colombia': '🇨🇴', 'Chile': '🇨🇱', 'Bélgica': '🇧🇪', 'Países Bajos': '🇳🇱',
-    'Arabia Saudita': '🇸🇦', 'Senegal': '🇸🇳', 'Polonia': '🇵🇱', 'Camerún': '🇨🇲'
+    'Arabia Saudita': '🇸🇦', 'Senegal': '🇸🇳', 'Polonia': '🇵🇱', 'Camerún': '🇨🇲',
+    'Sudáfrica': '🇿🇦', 'Corea del Sur': '🇰🇷', 'República Checa': '🇨🇿',
+    'Bosnia y Herzegovina': '🇧🇦', 'Paraguay': '🇵🇾', 'Haití': '🇭🇹',
+    'Escocia': '🏴󠁧󠁢󠁳󠁣󠁴󠁿', 'Australia': '🇦🇺', 'Turquía': '🇹🇷',
+    'Catar': '🇶🇦', 'Suiza': '🇨🇭', 'Costa de Marfil': '🇨🇮',
+    'Curazao': '🇨🇼', 'Suecia': '🇸🇪', 'Túnez': '🇹🇳', 'Cabo Verde': '🇨🇻',
+    'Irán': '🇮🇷', 'Nueva Zelanda': '🇳🇿', 'Egipto': '🇪🇬', 'Irak': '🇮🇶',
+    'Noruega': '🇳🇴', 'Argelia': '🇩🇿', 'Austria': '🇦🇹', 'Jordania': '🇯🇴',
+    'Ghana': '🇬🇭', 'Panamá': '🇵🇦', 'República Democrática del Congo': '🇨🇩',
+    'Uzbekistán': '🇺🇿'
   };
 
   const teamPower: Record<string, number> = {
@@ -662,7 +671,16 @@ export default function App() {
     'Italia': 'ITA', 'Estados Unidos': 'USA', 'Japón': 'JPN', 'Marruecos': 'MAR',
     'Croacia': 'CRO', 'Portugal': 'POR', 'Uruguay': 'URU', 'Canadá': 'CAN',
     'Colombia': 'COL', 'Chile': 'CHI', 'Bélgica': 'BEL', 'Países Bajos': 'NED',
-    'Arabia Saudita': 'KSA', 'Senegal': 'SEN', 'Polonia': 'POL', 'Camerún': 'CMR'
+    'Arabia Saudita': 'KSA', 'Senegal': 'SEN', 'Polonia': 'POL', 'Camerún': 'CMR',
+    'Sudáfrica': 'RSA', 'Corea del Sur': 'KOR', 'República Checa': 'CZE',
+    'Bosnia y Herzegovina': 'BIH', 'Paraguay': 'PAR', 'Haití': 'HAI',
+    'Escocia': 'SCO', 'Australia': 'AUS', 'Turquía': 'TUR',
+    'Catar': 'QAT', 'Suiza': 'SUI', 'Costa de Marfil': 'CIV',
+    'Curazao': 'CUW', 'Suecia': 'SWE', 'Túnez': 'TUN', 'Cabo Verde': 'CPV',
+    'Irán': 'IRN', 'Nueva Zelanda': 'NZL', 'Egipto': 'EGY', 'Irak': 'IRQ',
+    'Noruega': 'NOR', 'Argelia': 'ALG', 'Austria': 'AUT', 'Jordania': 'JOR',
+    'Ghana': 'GHA', 'Panamá': 'PAN', 'República Democrática del Congo': 'COD',
+    'Uzbekistán': 'UZB'
   };
 
   const getFlagEmoji = (countryName: string, partido?: Partido, isLocal: boolean = true): ReactNode => {
