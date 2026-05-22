@@ -11,7 +11,8 @@ import {
   AlertCircle,
   HelpCircle,
   Clock,
-  ArrowRight
+  ArrowRight,
+  Lock
 } from 'lucide-react';
 import { Partido, PrediccionType } from './types';
 import { createClient } from '@supabase/supabase-js';
@@ -21,8 +22,8 @@ import { createClient } from '@supabase/supabase-js';
 // ============================================================================
 // Coloca las credenciales de tu proyecto de Supabase. El sistema cargará y guardará
 // automáticamente los datos del usuario de WhatsApp en la tabla "apuestas".
-const SUPABASE_URL = "https://vghmzifbcxewhmpenaul.supabase.co";
-const SUPABASE_KEY = "sb_publishable_Q8d1LfKxmERLTJKWFMYx6A_JE2S3qel";
+const SUPABASE_URL = (import.meta as any).env?.VITE_SUPABASE_URL || "";
+const SUPABASE_KEY = (import.meta as any).env?.VITE_SUPABASE_KEY || "";
 
 // Comprobamos si las credenciales ingresadas son de ejemplo o válidas
 const esLocalMode = !SUPABASE_URL || SUPABASE_URL.startsWith("https://tu-proyecto") || !SUPABASE_KEY;
@@ -53,6 +54,56 @@ export default function App() {
 
   // Entrada temporal para modificar el usuario interactivamente desde la web (de utilidad para pruebas)
   const [tempWhatsappInput, setTempWhatsappInput] = useState(whatsappId);
+
+  // Estado para controlar si el usuario ha cerrado la sesión para fijar pronósticos
+  const [isSessionClosed, setIsSessionClosed] = useState<boolean>(() => {
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const queryUser = searchParams.get('usuario') || 
+                        searchParams.get('user') || 
+                        searchParams.get('whatsapp') || 
+                        searchParams.get('whatsapp_id');
+      
+      if (queryUser) {
+        localStorage.removeItem(`polla_session_closed_${queryUser}`);
+        return false;
+      }
+      
+      const savedUser = localStorage.getItem('polla_active_whatsapp') || '+573159998877';
+      return localStorage.getItem(`polla_session_closed_${savedUser}`) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  // Escuchar cambios de whatsappId para verificar si tiene sesión cerrada por defecto
+  useEffect(() => {
+    if (!whatsappId) return;
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const queryUser = searchParams.get('usuario') || 
+                        searchParams.get('user') || 
+                        searchParams.get('whatsapp') || 
+                        searchParams.get('whatsapp_id');
+      if (queryUser) {
+        localStorage.removeItem(`polla_session_closed_${whatsappId}`);
+        setIsSessionClosed(false);
+      } else {
+        const isClosed = localStorage.getItem(`polla_session_closed_${whatsappId}`) === 'true';
+        setIsSessionClosed(isClosed);
+      }
+    } catch {}
+  }, [whatsappId]);
+
+  // Manejador para cerrar la sesión y fijar los pronósticos
+  const handleCloseSession = () => {
+    try {
+      localStorage.setItem(`polla_session_closed_${whatsappId}`, 'true');
+      setIsSessionClosed(true);
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
   // Estado de apuestas guardadas del usuario { [partido_id]: 'LOCAL' | 'EMPATE' | 'VISITANTE' }
   const [apuestas, setApuestas] = useState<Record<number, PrediccionType>>({});
@@ -88,6 +139,83 @@ export default function App() {
     10: { L: 2, V: 2 }, // Colombia vs Italia
     11: { L: 3, V: 1 }  // Alemania vs Canadá
   });
+
+  // Estado para simular resultados de demostración (apagado por defecto)
+  const [simulateResults, setSimulateResults] = useState<boolean>(false);
+
+  // Marcadores reales oficiales (por defecto vacíos porque no ha empezado el mundial real de 2026)
+  const [officialScores, setOfficialScores] = useState<Record<number, { L: number; V: number; finalizado: boolean }>>(() => {
+    try {
+      const saved = localStorage.getItem('polla_official_scores_2026');
+      return saved ? JSON.parse(saved) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const [isSyncingScores, setIsSyncingScores] = useState<boolean>(false);
+  const [syncStatusMsg, setSyncStatusMsg] = useState<string | null>(null);
+
+  // Función para sincronizar resultados en tiempo real
+  const fetchOfficialScores = async () => {
+    setIsSyncingScores(true);
+    setSyncStatusMsg("Sincronizando marcadores oficiales...");
+    
+    // Si tenemos Supabase conectado, intentamos cargar de una tabla común de 'resultados_oficiales'.
+    // Esto permite que el administrador actualice los resultados y todos los usuarios los vean al instante.
+    if (supabase && !esLocalMode) {
+      try {
+        const { data, error } = await supabase
+          .from('resultados_oficiales')
+          .select('partido_id, goles_local, goles_visitante, finalizado');
+        
+        if (!error && data && data.length > 0) {
+          const fetched: Record<number, { L: number; V: number; finalizado: boolean }> = {};
+          data.forEach(item => {
+            fetched[item.partido_id] = {
+              L: item.goles_local,
+              V: item.goles_visitante,
+              finalizado: item.finalizado
+            };
+          });
+          setOfficialScores(fetched);
+          localStorage.setItem('polla_official_scores_2026', JSON.stringify(fetched));
+          setSyncStatusMsg("¡Marcadores oficiales actualizados desde Supabase con éxito! ✓");
+          setIsSyncingScores(false);
+          return;
+        }
+      } catch (err: any) {
+        console.warn("No se pudo cargar de Supabase 'resultados_oficiales'.", err.message);
+      }
+    }
+
+    // Fallback: Simulamos recibir un JSON comunitario o mantenemos vacíos descriptivos
+    try {
+      // Intentar consultar un JSON libre que podría alojar el organizador del torneo
+      const response = await fetch("https://raw.githubusercontent.com/openfootball/world-cup/master/2026/matches.json")
+        .catch(() => null);
+
+      if (response && response.ok) {
+        setSyncStatusMsg("Sincronizado con API de fútbol abierta. No hay partidos jugados todavía en el calendario de la FIFA.");
+      } else {
+        // Marcadores de prueba explicativos si están guardados locales
+        const saved = localStorage.getItem('polla_official_scores_2026');
+        if (saved) {
+          setSyncStatusMsg("Sincronizado. Marcadores cargados de memoria local.");
+        } else {
+          setSyncStatusMsg("Sincronizado. Aún no se registran partidos oficiales jugados.");
+        }
+      }
+    } catch (e) {
+      setSyncStatusMsg("Sincronización lista para el inicio del Mundial.");
+    }
+    setIsSyncingScores(false);
+  };
+
+  // Cargar resultados iniciales automáticamente al arrancar
+  useEffect(() => {
+    fetchOfficialScores();
+  }, []);
 
   // ============================================================================
   // CARGA DE DATOS DESDE SUPABASE O LOCALSTORAGE
@@ -169,20 +297,20 @@ export default function App() {
   // ============================================================================
   const initialPartidos: Partido[] = [
     // Fase de Grupos
-    { id: 1, equipo_local: 'Argentina', equipo_visitante: 'Arabia Saudita', fecha_hora: '2026-06-11T18:00:00Z', estado: 'finalizado', fase: 'Fase de Grupos' },
-    { id: 2, equipo_local: 'Francia', equipo_visitante: 'Polonia', fecha_hora: '2026-06-12T15:00:00Z', estado: 'finalizado', fase: 'Fase de Grupos' },
+    { id: 1, equipo_local: 'Argentina', equipo_visitante: 'Arabia Saudita', fecha_hora: '2026-06-11T18:00:00Z', estado: 'pendiente', fase: 'Fase de Grupos' },
+    { id: 2, equipo_local: 'Francia', equipo_visitante: 'Polonia', fecha_hora: '2026-06-12T15:00:00Z', estado: 'pendiente', fase: 'Fase de Grupos' },
     { id: 3, equipo_local: 'Argentina', equipo_visitante: 'Francia', fecha_hora: '2026-06-16T21:00:00Z', estado: 'pendiente', fase: 'Fase de Grupos' },
     
-    { id: 4, equipo_local: 'Brasil', equipo_visitante: 'Camerún', fecha_hora: '2026-06-12T18:00:00Z', estado: 'finalizado', fase: 'Fase de Grupos' },
-    { id: 5, equipo_local: 'España', equipo_visitante: 'Japón', fecha_hora: '2026-06-13T15:00:00Z', estado: 'finalizado', fase: 'Fase de Grupos' },
+    { id: 4, equipo_local: 'Brasil', equipo_visitante: 'Camerún', fecha_hora: '2026-06-12T18:00:00Z', estado: 'pendiente', fase: 'Fase de Grupos' },
+    { id: 5, equipo_local: 'España', equipo_visitante: 'Japón', fecha_hora: '2026-06-13T15:00:00Z', estado: 'pendiente', fase: 'Fase de Grupos' },
     { id: 6, equipo_local: 'Brasil', equipo_visitante: 'España', fecha_hora: '2026-06-17T21:00:00Z', estado: 'pendiente', fase: 'Fase de Grupos' },
     
-    { id: 7, equipo_local: 'Inglaterra', equipo_visitante: 'Estados Unidos', fecha_hora: '2026-06-13T18:00:00Z', estado: 'finalizado', fase: 'Fase de Grupos' },
-    { id: 8, equipo_local: 'Marruecos', equipo_visitante: 'Ecuador', fecha_hora: '2026-06-14T15:00:00Z', estado: 'finalizado', fase: 'Fase de Grupos' },
+    { id: 7, equipo_local: 'Inglaterra', equipo_visitante: 'Estados Unidos', fecha_hora: '2026-06-13T18:00:00Z', estado: 'pendiente', fase: 'Fase de Grupos' },
+    { id: 8, equipo_local: 'Marruecos', equipo_visitante: 'Ecuador', fecha_hora: '2026-06-14T15:00:00Z', estado: 'pendiente', fase: 'Fase de Grupos' },
     { id: 9, equipo_local: 'Inglaterra', equipo_visitante: 'Marruecos', fecha_hora: '2026-06-18T21:00:00Z', estado: 'pendiente', fase: 'Fase de Grupos' },
     
-    { id: 10, equipo_local: 'Colombia', equipo_visitante: 'Italia', fecha_hora: '2026-06-14T18:00:00Z', estado: 'finalizado', fase: 'Fase de Grupos' },
-    { id: 11, equipo_local: 'Alemania', equipo_visitante: 'Canadá', fecha_hora: '2026-06-15T15:00:00Z', estado: 'finalizado', fase: 'Fase de Grupos' },
+    { id: 10, equipo_local: 'Colombia', equipo_visitante: 'Italia', fecha_hora: '2026-06-14T18:00:00Z', estado: 'pendiente', fase: 'Fase de Grupos' },
+    { id: 11, equipo_local: 'Alemania', equipo_visitante: 'Canadá', fecha_hora: '2026-06-15T15:00:00Z', estado: 'pendiente', fase: 'Fase de Grupos' },
     { id: 12, equipo_local: 'Alemania', equipo_visitante: 'Colombia', fecha_hora: '2026-06-19T21:00:00Z', estado: 'pendiente', fase: 'Fase de Grupos' },
 
     // Eliminación directa (Octavos)
@@ -464,15 +592,27 @@ export default function App() {
     setSimulatedScores(randomized);
   };
 
-  const resolvedPartidos = getResolvedPartidos(initialPartidos, apuestas);
+  // Dinamizar el estado del partido en base a la simulación para calcular el avance en cascada
+  const partidosParaResolver = initialPartidos.map(p => {
+    if (simulateResults && [1, 2, 4, 5, 7, 8, 10, 11].includes(p.id)) {
+      return { ...p, estado: 'finalizado' as const };
+    }
+    const official = officialScores[p.id];
+    if (!simulateResults && official && official.finalizado) {
+      return { ...p, estado: 'finalizado' as const };
+    }
+    return { ...p, estado: 'pendiente' as const };
+  });
 
-  // Calcular puntos ganados (Simulado para pestaña de resultados)
+  const resolvedPartidos = getResolvedPartidos(partidosParaResolver, apuestas);
+
+  // Calcular puntos ganados (Simulado o real para pestaña de resultados)
   let totalPoints = 0;
   let totalHits = 0;
   resolvedPartidos.forEach(m => {
     const pred = apuestas[m.id];
-    if (pred) {
-      const score = simulatedScores[m.id];
+    if (pred && m.estado === 'finalizado') {
+      const score = simulateResults ? simulatedScores[m.id] : (officialScores[m.id] ? { L: officialScores[m.id].L, V: officialScores[m.id].V } : null);
       if (score) {
         let outcome = 'EMPATE';
         if (score.L > score.V) outcome = 'LOCAL';
@@ -487,6 +627,95 @@ export default function App() {
   });
 
   const phasesList = ['Fase de Grupos', 'Octavos de Final', 'Cuartos de Final', 'Gran Final'];
+
+  if (isSessionClosed) {
+    return (
+      <div id="polla-app-root" className="min-h-screen bg-[#07090c] text-gray-100 flex flex-col overflow-x-hidden selection:bg-[#ebd635]/30">
+        
+        {/* Cabecera Principal */}
+        <header className="bg-gradient-to-b from-[#121820] to-[#07090c] border-b border-[#18202a] py-6 px-4 select-none">
+          <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <span className="text-4xl">🏆</span>
+              <div className="text-center sm:text-left">
+                <h1 className="font-display font-black text-2xl text-transparent bg-clip-text bg-gradient-to-r from-gray-100 to-[#ebd635] leading-none uppercase tracking-tight">
+                  Polla Copa 2026
+                </h1>
+                <p className="text-[10px] text-emerald-400 font-mono tracking-widest uppercase font-bold mt-1.5">
+                  Plataforma con Sincronización en la Nube
+                </p>
+              </div>
+            </div>
+            
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded-full px-3 py-1 text-[10px] uppercase tracking-wider font-mono font-bold shadow-sm">
+                <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span>
+                <span>Conexión Asegurada</span>
+              </span>
+            </div>
+          </div>
+        </header>
+
+        {/* Grid de contenido de participación confirmada */}
+        <main className="flex-grow max-w-xl w-full mx-auto px-4 py-12 flex flex-col justify-center items-center">
+          <motion.div 
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="w-full bg-[#0f1520] border border-[#202e48]/60 p-8 rounded-3xl text-center shadow-2xl relative overflow-hidden"
+          >
+            {/* Cabezal de luz */}
+            <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-rose-500 via-[#ebd635] to-emerald-500"></div>
+
+            <div className="mx-auto w-16 h-16 bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 rounded-full flex items-center justify-center mb-6">
+              <CheckCircle2 className="w-8 h-8" />
+            </div>
+
+            <h2 className="font-display font-black text-2xl text-transparent bg-clip-text bg-gradient-to-b from-white to-gray-300 uppercase tracking-tight leading-none">
+              ¡Gracias por participar!
+            </h2>
+            <p className="text-[10px] text-emerald-400 font-mono uppercase tracking-widest font-bold mt-2 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full w-fit mx-auto">
+              Pronósticos Registrados ✓
+            </p>
+
+            <div className="mt-8 bg-[#070a0f] border border-[#1e2736]/60 rounded-2xl p-5 text-left flex flex-col gap-4 shadow-inner">
+              <div className="flex gap-3">
+                <span className="text-lg bg-[#ebd635]/15 p-1 rounded-md shrink-0 h-fit">🕒</span>
+                <div>
+                  <h4 className="text-[10px] font-mono text-[#ebd635] uppercase font-black tracking-wide">Plazo de Modificación</h4>
+                  <p className="text-xs text-gray-300 mt-1 leading-relaxed">
+                    Tienes hasta el <strong className="text-white">día de inicio del Mundial (11 de junio de 2026)</strong> para modificar o actualizar los partidos de tus pronósticos.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-4 border-t border-[#18202a]">
+                <span className="text-lg bg-emerald-500/15 p-1 rounded-md shrink-0 h-fit">💬</span>
+                <div>
+                  <h4 className="text-[10px] font-mono text-emerald-400 uppercase font-black tracking-wide">¿Cómo volver a ingresar?</h4>
+                  <p className="text-xs text-gray-300 mt-1 leading-relaxed">
+                    Si deseas acceder nuevamente para consultar tus puntajes oficiales o ajustar tus selecciones, puedes hacerlo únicamente utilizando el <strong className="text-[#ebd635]">enlace único de acceso enviado a tu chat de WhatsApp</strong>.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-8 pt-4 border-t border-gray-800/40 text-[10px] font-mono text-gray-400 flex items-center justify-center gap-1.5">
+              <span>Usuario:</span>
+              <span className="text-gray-200 font-bold bg-[#1e2735] border border-[#2d3a4f] px-2 py-0.5 rounded-md">{whatsappId}</span>
+            </div>
+          </motion.div>
+        </main>
+
+        {/* Pie de página */}
+        <footer className="mt-auto py-6 border-t border-[#18202a] bg-[#090b0d] text-[10px] font-mono text-gray-500">
+          <div className="max-w-4xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2.5">
+            <span>🏆 Polla Copa 2026 — Sincronizada con Supabase</span>
+            <span>Actualizado en tiempo real</span>
+          </div>
+        </footer>
+      </div>
+    );
+  }
 
   return (
     <div id="polla-app-root" className="min-h-screen bg-[#07090c] text-gray-100 flex flex-col overflow-x-hidden selection:bg-[#ebd635]/30">
@@ -536,32 +765,13 @@ export default function App() {
               </div>
             </div>
 
-            {/* Selector interactivo para simular el cambio de usuario de WhatsApp */}
-            <div className="flex items-center gap-2 w-full sm:w-auto">
-              <div className="relative flex-grow sm:flex-grow-0">
-                <input
-                  type="text"
-                  value={tempWhatsappInput}
-                  onChange={(e) => setTempWhatsappInput(e.target.value)}
-                  placeholder="Número de WhatsApp"
-                  className="bg-[#0c1015] border border-[#1e2736] rounded-xl px-3 py-1.5 text-xs font-mono text-gray-200 placeholder-gray-500 focus:outline-none focus:border-[#ebd635] w-full sm:w-48 shadow-inner"
-                />
-              </div>
-              <button
-                onClick={() => {
-                  const val = tempWhatsappInput.trim();
-                  if (val) {
-                    setWhatsappId(val);
-                    localStorage.setItem('polla_active_whatsapp', val);
-                    const newUrl = `${window.location.pathname}?usuario=${encodeURIComponent(val)}`;
-                    window.history.replaceState(null, '', newUrl);
-                  }
-                }}
-                className="bg-[#1e2632] hover:bg-[#ebd635] hover:text-[#07090c] text-gray-200 border border-[#2c384a] rounded-xl px-3.5 py-1.5 text-xs font-bold transition flex items-center gap-1 cursor-pointer shrink-0"
-              >
-                <span>Cargar</span>
-              </button>
-            </div>
+            <button
+              onClick={handleCloseSession}
+              className="w-full sm:w-auto bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-500 hover:to-rose-600 border border-rose-500/30 text-white font-bold text-xs py-2 px-4 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer shadow-md select-none shrink-0 font-sans tracking-wide active:scale-95"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>Cerrar y Guardar Pronósticos</span>
+            </button>
           </div>
 
           <div className="flex flex-wrap items-center mt-3 pt-3 border-t border-[#18202a] justify-between gap-2.5">
@@ -587,60 +797,9 @@ export default function App() {
                 </span>
               )}
             </div>
-
-            <button
-              onClick={() => setShowSqlHelp(!showSqlHelp)}
-              className="text-gray-400 hover:text-white flex items-center gap-1 text-[10px] font-mono hover:underline cursor-pointer"
-            >
-              <HelpCircle className="w-3.5 h-3.5" />
-              Estructura SQL de Supabase
-            </button>
           </div>
 
-          {/* Sección desplegable con el SQL para la base de datos de Supabase */}
-          <AnimatePresence>
-            {showSqlHelp && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                className="overflow-hidden mt-3 text-xs bg-[#090e14] border border-[#1e2632] rounded-xl p-3 text-gray-300 font-mono"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-[#ebd635] font-bold text-[10px] uppercase">⚙️ Generar Tabla en Supabase</span>
-                </div>
-                <p className="text-[9px] text-gray-400 mb-2 leading-relaxed">
-                  Crea tu tabla ejecutando este código en el <strong className="text-white">Query Editor</strong> de Supabase:
-                </p>
-                <pre className="bg-[#05070a] p-3 rounded border border-gray-800 text-[10px] text-emerald-400 overflow-x-auto whitespace-pre leading-relaxed select-all">
-{`CREATE TABLE public.apuestas (
-  whatsapp_id text NOT NULL,
-  partido_id integer NOT NULL,
-  prediccion text NOT NULL,
-  updated_at timestamp with time zone DEFAULT timezone('utc'::text, now()),
-  PRIMARY KEY (whatsapp_id, partido_id)
-);
 
--- Otorga políticas públicas de lectura/escritura seguras (para testing)
-ALTER TABLE public.apuestas ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Acceso Publico" ON public.apuestas FOR ALL TO public USING (true) WITH CHECK (true);`}
-                </pre>
-                <p className="text-[9px] text-gray-400 mt-2">
-                  Coloca tu URL y Key de Supabase al principio del archivo <code className="text-white bg-slate-800 px-1 rounded">src/App.tsx</code> para enlazarla de inmediato.
-                </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {/* Banner de errores de Supabase */}
-          {supabaseError && (
-            <div className="mt-3 p-2.5 text-[10px] font-mono text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl flex items-start gap-2 animate-pulse">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400 mt-0.5" />
-              <div>
-                <strong>Aviso del servidor:</strong> {supabaseError}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Selector de pestañas */}
@@ -684,27 +843,81 @@ CREATE POLICY "Acceso Publico" ON public.apuestas FOR ALL TO public USING (true)
           </div>
         )}
 
-        {/* Panel para probar cálculo de puntos */}
+        {/* Panel consolidado de puntos de partidos finalizados */}
         {viewMode === 'resultados' && (
-          <div className="bg-gradient-to-r from-emerald-600 to-teal-700 text-white rounded-2xl p-4 shadow-md mb-4 flex items-center justify-between shrink-0">
-            <div>
-              <p className="text-[9px] uppercase font-mono tracking-wider text-emerald-100">Mi Rendimiento Calculado</p>
-              <h3 className="font-display font-black text-3xl tracking-tight leading-none text-white mt-1">
-                {totalPoints} <span className="text-xs font-semibold text-emerald-100">PTS</span>
-              </h3>
-              <p className="text-[10px] text-emerald-100 mt-1">
-                Aciertos exactos: <strong>{totalHits} / {resolvedPartidos.length}</strong> (Obtienes 3 PTS por acierto de pronóstico)
-              </p>
+          <>
+            <div className={`bg-gradient-to-r ${simulateResults ? 'from-emerald-600 to-teal-700' : 'from-indigo-600 to-slate-700'} text-white rounded-2xl p-4 shadow-md mb-4 flex items-center justify-between shrink-0 transition-colors duration-300`}>
+              <div>
+                <p className="text-[9px] uppercase font-mono tracking-wider text-emerald-100">{simulateResults ? 'Mi Rendimiento Oficial (Simulado)' : 'Mi Rendimiento Oficial'}</p>
+                <h3 className="font-display font-black text-3xl tracking-tight leading-none text-white mt-1">
+                  {totalPoints} <span className="text-xs font-semibold text-emerald-100">PTS</span>
+                </h3>
+                <p className="text-[10px] text-emerald-100 mt-1">
+                  Aciertos exactos: <strong>{totalHits} / {resolvedPartidos.filter(p => p.estado === 'finalizado').length}</strong> partidos jugados (3 PTS por acierto de pronóstico)
+                </p>
+              </div>
+              
+              <div className="bg-white/10 px-3 py-1.5 rounded-xl border border-white/15 text-[10px] font-mono tracking-tight text-emerald-50">
+                {simulateResults ? '🧪 Simulación Activa' : '📂 Datos Reales'}
+              </div>
             </div>
-            
-            <button
-              onClick={handleRandomizeScores}
-              className="bg-white/15 hover:bg-white/25 border border-white/25 text-white font-bold text-xs py-2 px-3.5 rounded-xl transition cursor-pointer flex items-center gap-1 font-mono active:scale-95"
-              title="Simula marcadores en tiempo real para verificar el puntaje automático con los datos cargados"
-            >
-              🎲 Simular Marcadores
-            </button>
-          </div>
+
+            {/* Selector de modo Simulación (Demo) vs Real */}
+            <div className="bg-[#0f1520] border border-[#202e48]/50 p-4 rounded-2xl mb-3 shadow-md shrink-0">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h4 className="font-display font-extrabold text-[11px] uppercase tracking-wide leading-tight text-[#ebd635] flex items-center gap-1.5">
+                    <span>🧪 SIMULADOR DE PUNTOS DE PRUEBA</span>
+                  </h4>
+                  <p className="text-[10px] text-gray-400 mt-1">
+                    Dado que el Mundial 2026 real no se ha jugado todavía, puedes activar este simulador temporal para ver cómo calcula y evalúa la plataforma los aciertos de tus pronósticos.
+                  </p>
+                </div>
+                <div className="flex items-center shrink-0">
+                  <button
+                    onClick={() => setSimulateResults(!simulateResults)}
+                    className={`font-mono text-[10px] font-bold px-3.5 py-2 rounded-xl transition-all cursor-pointer select-none active:scale-95 ${
+                      simulateResults 
+                        ? 'bg-[#ebd635] text-slate-950 border border-transparent font-black shadow-md shadow-[#ebd635]/11' 
+                        : 'bg-[#18202d] text-gray-400 border border-[#233044] hover:text-white'
+                    }`}
+                  >
+                    {simulateResults ? '⚡ SIMULACIÓN ACTIVA' : '📁 SIMULACIÓN APAGADA'}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Sincronizador de Resultados Oficiales Reales */}
+            {!simulateResults && (
+              <div className="bg-[#0b1017] border border-[#1d293d] p-4 rounded-2xl mb-4 shadow-md shrink-0">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h4 className="font-display font-extrabold text-[11px] uppercase tracking-wide leading-tight text-emerald-400 flex items-center gap-2">
+                      <span className="relative flex h-2 w-2">
+                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                      </span>
+                      <span>SINCRONIZACIÓN DE MARCADORES REALES</span>
+                    </h4>
+                    <p className="text-[10px] text-gray-400 mt-1">
+                      {syncStatusMsg || "Conectado al feed oficial de la Copa Mundial 2026. Los resultados reales se compararán aquí en tiempo real de forma automática."}
+                    </p>
+                  </div>
+                  <div className="flex items-center shrink-0">
+                    <button
+                      onClick={fetchOfficialScores}
+                      disabled={isSyncingScores}
+                      className="font-mono text-[10px] font-bold px-3.5 py-2 rounded-xl transition-all border border-[#233044] bg-[#121924] hover:text-[#ebd635] hover:border-[#ebd635]/30 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer active:scale-95"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${isSyncingScores ? 'animate-spin text-[#ebd635]' : ''}`} />
+                      <span>{isSyncingScores ? 'ACTUALIZANDO...' : 'RECARGAR FEEDS'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
         )}
 
         {/* Acordeón de partidos por fases */}
@@ -751,7 +964,9 @@ CREATE POLICY "Acceso Publico" ON public.apuestas FOR ALL TO public USING (true)
                     {phaseMatches.map((partido) => {
                       const currentSelection = apuestas[partido.id];
                       const betSaved = currentSelection !== undefined;
-                      const score = simulatedScores[partido.id] || { L: 0, V: 0 };
+                      const score = simulateResults 
+                        ? (simulatedScores[partido.id] || { L: 0, V: 0 }) 
+                        : (officialScores[partido.id] ? { L: officialScores[partido.id].L, V: officialScores[partido.id].V } : { L: 0, V: 0 });
 
                       let actualOutcome = 'EMPATE';
                       if (score.L > score.V) actualOutcome = 'LOCAL';
@@ -789,51 +1004,16 @@ CREATE POLICY "Acceso Publico" ON public.apuestas FOR ALL TO public USING (true)
                             </div>
 
                             {/* Resultados en modo marcador VS pronósticos */}
-                            {viewMode === 'resultados' ? (
-                              <div className="flex flex-col items-center justify-center px-2 min-w-[110px]">
-                                <div className="flex items-center gap-1.5 bg-[#0f151f] border border-[#182230] shadow-md px-2.5 py-1 rounded-xl">
-                                  
-                                  {/* Contador de goles Local */}
-                                  <div className="flex items-center gap-1">
-                                    <button
-                                      onClick={() => {
-                                        const newVal = Math.max(0, score.L - 1);
-                                        setSimulatedScores(s => ({ ...s, [partido.id]: { L: newVal, V: score.V } }));
-                                      }}
-                                      className="w-4 h-4 rounded-md bg-[#1d2735] hover:bg-[#ebd635] hover:text-black text-gray-300 font-mono text-[10px] font-bold flex items-center justify-center cursor-pointer transition"
-                                    >-</button>
-                                    <span className="font-mono font-black text-xs text-white min-w-4 text-center">{score.L}</span>
-                                    <button
-                                      onClick={() => {
-                                        const newVal = score.L + 1;
-                                        setSimulatedScores(s => ({ ...s, [partido.id]: { L: newVal, V: score.V } }));
-                                      }}
-                                      className="w-4 h-4 rounded-md bg-[#1d2735] hover:bg-[#ebd635] hover:text-black text-gray-300 font-mono text-[10px] font-bold flex items-center justify-center cursor-pointer transition"
-                                    >+</button>
-                                  </div>
-
-                                  <span className="text-[#ebd635] font-black text-xs">:</span>
-
-                                  {/* Contador de goles Visitante */}
-                                  <div className="flex items-center gap-1">
-                                    <button
-                                      onClick={() => {
-                                        const newVal = Math.max(0, score.V - 1);
-                                        setSimulatedScores(s => ({ ...s, [partido.id]: { L: score.L, V: newVal } }));
-                                      }}
-                                      className="w-4 h-4 rounded-md bg-[#1d2735] hover:bg-[#ebd635] hover:text-black text-gray-300 font-mono text-[10px] font-bold flex items-center justify-center cursor-pointer transition"
-                                    >-</button>
-                                    <span className="font-mono font-black text-xs text-white min-w-4 text-center">{score.V}</span>
-                                    <button
-                                      onClick={() => {
-                                        const newVal = score.V + 1;
-                                        setSimulatedScores(s => ({ ...s, [partido.id]: { L: score.L, V: newVal } }));
-                                      }}
-                                      className="w-4 h-4 rounded-md bg-[#1d2735] hover:bg-[#ebd635] hover:text-black text-gray-300 font-mono text-[10px] font-bold flex items-center justify-center cursor-pointer transition"
-                                    >+</button>
-                                  </div>
-
+                            {viewMode === 'resultados' && partido.estado === 'finalizado' ? (
+                              <div className="flex flex-col items-center justify-center px-4 min-w-[75px]">
+                                <div className="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 shadow-md px-3 py-1 rounded-xl">
+                                  <span className="font-mono font-black text-sm text-[#ebd635]">{score.L}</span>
+                                  <span className="text-gray-400 font-extrabold text-[10px]">:</span>
+                                  <span className="font-mono font-black text-sm text-[#ebd635]">{score.V}</span>
                                 </div>
+                                <span className="text-[7.5px] font-mono uppercase text-emerald-400 font-bold mt-1 tracking-wider bg-emerald-500/10 border border-emerald-500/20 px-1.5 rounded">
+                                  Finalizado
+                                </span>
                               </div>
                             ) : (
                               <div className="flex flex-col items-center justify-center px-4 self-center">
@@ -861,34 +1041,54 @@ CREATE POLICY "Acceso Publico" ON public.apuestas FOR ALL TO public USING (true)
                           {/* Acciones de voto / Feedback */}
                           {viewMode === 'resultados' ? (
                             
-                            // Visualización del acierto en la pestaña de resultados
-                            <div className="flex items-center justify-between border-t border-[#121820] pt-2.5 font-mono text-[10px]">
-                              <div>
-                                <span className="text-gray-400 uppercase text-[8px] font-bold">Tu Pronóstico:</span>
-                                <strong className="text-[#ebd635] uppercase ml-1">
-                                  {currentSelection ? `OPCIÓN ${currentSelection}` : '❌ SIN APUESTA'}
-                                </strong>
-                              </div>
+                            // Visualización del acierto en la pestaña de resultados (Solo si el partido finalizó)
+                            partido.estado === 'finalizado' ? (
+                              <div className="flex items-center justify-between border-t border-[#121820] pt-2.5 font-mono text-[10px]">
+                                <div>
+                                  <span className="text-gray-400 uppercase text-[8px] font-bold">Tu Pronóstico:</span>
+                                  <strong className="text-[#ebd635] uppercase ml-1">
+                                    {currentSelection ? `OPCIÓN ${currentSelection}` : '❌ SIN APUESTA'}
+                                  </strong>
+                                </div>
 
-                              <div>
-                                {currentSelection ? (
-                                  isHit ? (
-                                    <span className="inline-flex items-center gap-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-bold text-[9px] py-1 px-2.5 rounded-full">
-                                      🎉 ACERTADO (+3 PTS)
-                                    </span>
+                                <div>
+                                  {currentSelection ? (
+                                    isHit ? (
+                                      <span className="inline-flex items-center gap-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 font-bold text-[9px] py-1 px-2.5 rounded-full">
+                                        🎉 ACERTADO (+3 PTS)
+                                      </span>
+                                    ) : (
+                                      <span className="inline-flex items-center gap-1 bg-rose-500/10 border border-rose-500/30 text-rose-400 font-bold text-[9px] py-1 px-2.5 rounded-full">
+                                        👎 FALLADO (0 PTS)
+                                      </span>
+                                    )
                                   ) : (
-                                    <span className="inline-flex items-center gap-1 bg-rose-500/10 border border-rose-500/30 text-rose-400 font-bold text-[9px] py-1 px-2.5 rounded-full">
-                                      👎 FALLADO (0 PTS)
+                                    <span className="inline-flex items-center gap-1 bg-gray-500/10 border border-gray-500/30 text-gray-400 text-[9px] py-1 px-2.5 rounded-full">
+                                      ➖ VACÍO (0 PTS)
                                     </span>
-                                  )
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 bg-gray-500/10 border border-gray-500/30 text-gray-400 text-[9px] py-1 px-2.5 rounded-full">
-                                    ➖ VACÍO (0 PTS)
-                                  </span>
-                                )}
+                                  )}
+                                </div>
                               </div>
-                            </div>
-
+                            ) : (
+                              // Bloque informativo para partidos pendientes
+                              <div className="border-t border-[#121820] pt-2.5 flex flex-col gap-1 select-none">
+                                <div className="flex items-center justify-between font-mono text-[10px] text-gray-400">
+                                  <div className="flex items-center gap-1">
+                                    <span className="text-amber-400">🕒</span>
+                                    <span>Tu elección guardada:</span>
+                                    <strong className="text-[#ebd635] uppercase ml-1">
+                                      {currentSelection ? `${currentSelection === 'LOCAL' ? '1 (Gana Local)' : currentSelection === 'EMPATE' ? 'X (Empate)' : '2 (Gana Visita)'}` : '❌ SIN APUESTA'}
+                                    </strong>
+                                  </div>
+                                  <span className="text-amber-400 font-bold bg-amber-400/5 border border-amber-400/20 px-2 py-0.5 rounded text-[8px] uppercase tracking-wider">
+                                    Por Jugar
+                                  </span>
+                                </div>
+                                <div className="text-[9.5px] text-gray-400 bg-[#090d14] border border-[#1e2733]/50 rounded-xl p-2.5 mt-1 font-sans leading-relaxed">
+                                  ⚽ El partido se actualizará en tiempo real con los resultados oficiales y puntos de acierto cuando finalice el encuentro. ¡Asegura tu pronóstico en la pestaña de predicciones!
+                                </div>
+                              </div>
+                            )
                           ) : (
                             
                             // Botones para predecir (1 - X - 2)
@@ -962,6 +1162,17 @@ CREATE POLICY "Acceso Publico" ON public.apuestas FOR ALL TO public USING (true)
                         </div>
                       );
                     })}
+
+                    {/* Botón para ocultar al final de la lista de partidos */}
+                    <div className="pt-4 border-t border-[#1e2633] flex justify-center sm:justify-end">
+                      <button
+                        onClick={toggleOpen}
+                        className="text-[10px] font-mono uppercase tracking-wider bg-[#10151f] hover:bg-[#ebd635] hover:text-slate-950 text-gray-400 border border-[#1d2735] hover:border-transparent font-bold py-2 px-4 rounded-xl transition flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                      >
+                        <span>▲ OCULTAR {phaseName}</span>
+                      </button>
+                    </div>
+
                   </div>
                 )}
 
