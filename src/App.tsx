@@ -16,6 +16,7 @@ import {
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
+
 import { Partido, PrediccionType } from './types';
 import { createClient } from '@supabase/supabase-js';
 
