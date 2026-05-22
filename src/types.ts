@@ -1,7 +1,9 @@
 export interface Partido {
-  id: number; // or string, let's support both
+  id: number | string;
   equipo_local: string;
   equipo_visitante: string;
+  flag_local?: string;
+  flag_visitante?: string;
   fecha_hora: string;
   estado: 'pendiente' | 'finalizado' | string;
   marcador_local?: number | null;
@@ -13,7 +15,7 @@ export type PrediccionType = 'LOCAL' | 'EMPATE' | 'VISITANTE';
 
 export interface Apuesta {
   whatsapp_id: string;
-  partido_id: number;
+  partido_id: number | string;
   prediccion: PrediccionType;
   updated_at?: string;
 }

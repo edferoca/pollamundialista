@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, ReactNode } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Trophy, 
@@ -108,13 +108,13 @@ export default function App() {
   };
 
   // Estado de apuestas guardadas del usuario { [partido_id]: 'LOCAL' | 'EMPATE' | 'VISITANTE' }
-  const [apuestas, setApuestas] = useState<Record<number, PrediccionType>>({});
+  const [apuestas, setApuestas] = useState<Record<string | number, PrediccionType>>({});
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [supabaseError, setSupabaseError] = useState<string | null>(null);
 
   // Estados visuales de guardado táctil
-  const [savingApuesta, setSavingApuesta] = useState<number | null>(null);
-  const [recentSaved, setRecentSaved] = useState<Record<number, string>>({});
+  const [savingApuesta, setSavingApuesta] = useState<string | number | null>(null);
+  const [recentSaved, setRecentSaved] = useState<Record<string | number, string>>({});
 
   // Pestaña activa ('predicciones' | 'resultados')
   const [viewMode, setViewMode] = useState<'predicciones' | 'resultados'>('predicciones');
@@ -152,7 +152,7 @@ export default function App() {
   });
 
   // Marcadores simulados (para probar puntos en la pestaña "Resultados y Puntos")
-  const [simulatedScores, setSimulatedScores] = useState<Record<number, { L: number; V: number }>>({
+  const [simulatedScores, setSimulatedScores] = useState<Record<string | number, { L: number; V: number }>>({
     1: { L: 2, V: 1 },  // Argentina vs Arabia Saudita
     2: { L: 3, V: 0 },  // Francia vs Polonia
     4: { L: 4, V: 1 },  // Brasil vs Camerún
@@ -167,7 +167,7 @@ export default function App() {
   const [simulateResults, setSimulateResults] = useState<boolean>(false);
 
   // Marcadores reales oficiales (por defecto vacíos porque no ha empezado el mundial real de 2026)
-  const [officialScores, setOfficialScores] = useState<Record<number, { L: number; V: number; finalizado: boolean }>>(() => {
+  const [officialScores, setOfficialScores] = useState<Record<string | number, { L: number; V: number; finalizado: boolean }>>(() => {
     try {
       const saved = localStorage.getItem('polla_official_scores_2026');
       return saved ? JSON.parse(saved) : {};
@@ -176,24 +176,134 @@ export default function App() {
     }
   });
 
+  // Estado dinámico de partidos cargados desde la tabla 'partidos' de Supabase
+  const [partidos, setPartidos] = useState<Partido[]>(() => {
+    try {
+      const saved = localStorage.getItem('polla_partidos_list');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
   const [isSyncingScores, setIsSyncingScores] = useState<boolean>(false);
   const [syncStatusMsg, setSyncStatusMsg] = useState<string | null>(null);
 
-  // Función para sincronizar resultados en tiempo real
+  // Función para sincronizar partidos y resultados en tiempo real desde Supabase (tabla 'partidos')
   const fetchOfficialScores = async () => {
     setIsSyncingScores(true);
-    setSyncStatusMsg("Sincronizando marcadores oficiales...");
+    setSyncStatusMsg("Sincronizando partidos y resultados oficiales...");
     
-    // Si tenemos Supabase conectado, intentamos cargar de una tabla común de 'resultados_oficiales'.
-    // Esto permite que el administrador actualice los resultados y todos los usuarios los vean al instante.
+    let logroSincronizarPartidos = false;
+
+    // 1. Intentar cargar desde la tabla 'partidos' que el usuario ha solicitado y que tiene prioridad
     if (supabase && !esLocalMode) {
+      try {
+        const { data: dbData, error: dbError } = await supabase
+          .from('partidos')
+          .select('*');
+
+        if (!dbError && dbData && dbData.length > 0) {
+          // Mapear con total flexibilidad y soporte para el esquema oficial del usuario
+          const mapped: Partido[] = dbData.map((item: any) => {
+            const rawId = item.id;
+            let idValue: string | number = rawId;
+            if (rawId !== undefined && rawId !== null) {
+              const parsedNum = Number(rawId);
+              if (!isNaN(parsedNum) && String(parsedNum) === String(rawId).trim()) {
+                idValue = parsedNum;
+              }
+            }
+
+            const localVal = item.home_team || item.equipo_local || item.local || 'Equipo Local';
+            const visitanteVal = item.away_team || item.equipo_visitante || item.visitante || 'Equipo Visitante';
+            
+            const flagLocalVal = item.home_flag || item.flag_local || '';
+            const flagVisitanteVal = item.away_flag || item.flag_visitante || '';
+            
+            const rawStage = item.stage || item.fase || 'Fase de Grupos';
+            let stageVal = rawStage;
+            const stageLower = String(rawStage).toLowerCase().trim();
+            if (stageLower.includes('group') || stageLower.includes('grupo')) {
+              stageVal = 'Fase de Grupos';
+            } else if (stageLower.includes('octavos') || stageLower.includes('16') || stageLower.includes('round of 16')) {
+              stageVal = 'Octavos de Final';
+            } else if (stageLower.includes('cuartos') || stageLower.includes('quarter') || stageLower.includes('8') || stageLower.includes('quarterfinals')) {
+              stageVal = 'Cuartos de Final';
+            } else if (stageLower.includes('final') || stageLower.includes('grand') || stageLower.includes('gran')) {
+              stageVal = 'Gran Final';
+            }
+            
+            // Buscar goles del local y visitante
+            const golesLocalVal = item.home_score !== undefined && item.home_score !== null ? Number(item.home_score) : 
+                                 (item.goles_local !== undefined && item.goles_local !== null ? Number(item.goles_local) : 
+                                  (item.marcador_local !== undefined && item.marcador_local !== null ? Number(item.marcador_local) : null));
+            const golesVisitanteVal = item.away_score !== undefined && item.away_score !== null ? Number(item.away_score) : 
+                                     (item.goles_visitante !== undefined && item.goles_visitante !== null ? Number(item.goles_visitante) : 
+                                      (item.marcador_visitante !== undefined && item.marcador_visitante !== null ? Number(item.marcador_visitante) : null));
+            
+            // Buscar estado
+            let isFinished = false;
+            if (item.status !== undefined) {
+              isFinished = item.status === 'FINISHED' || item.status === 'finalizado' || item.status === 'terminado';
+            } else if (item.estado !== undefined) {
+              isFinished = item.estado === 'finalizado' || item.estado === 'terminado' || item.estado === 'finished';
+            } else if (golesLocalVal !== null && golesVisitanteVal !== null) {
+              isFinished = true;
+            }
+
+            return {
+              id: idValue !== undefined && idValue !== null ? idValue : 0,
+              equipo_local: localVal,
+              equipo_visitante: visitanteVal,
+              flag_local: flagLocalVal,
+              flag_visitante: flagVisitanteVal,
+              fecha_hora: item.date || item.fecha_hora || item.fecha || new Date().toISOString(),
+              estado: isFinished ? 'finalizado' : 'pendiente',
+              marcador_local: golesLocalVal,
+              marcador_visitante: golesVisitanteVal,
+              fase: stageVal
+            };
+          }).filter((p: Partido) => p.id !== 0);
+
+          if (mapped.length > 0) {
+            setPartidos(mapped);
+            localStorage.setItem('polla_partidos_list', JSON.stringify(mapped));
+
+            // Sincronizar también officialScores a partir de estos partidos
+            const fetchedScores: Record<string | number, { L: number; V: number; finalizado: boolean }> = {};
+            mapped.forEach(item => {
+              if (item.estado === 'finalizado' && item.marcador_local !== null && item.marcador_visitante !== null) {
+                fetchedScores[item.id] = {
+                  L: item.marcador_local,
+                  V: item.marcador_visitante,
+                  finalizado: true
+                };
+              }
+            });
+
+            setOfficialScores(fetchedScores);
+            localStorage.setItem('polla_official_scores_2026', JSON.stringify(fetchedScores));
+            logroSincronizarPartidos = true;
+            setSyncStatusMsg("¡Partidos y resultados cargados con éxito desde la tabla 'partidos' en Supabase! ✓");
+          }
+        } else if (dbError) {
+          console.warn("Error en consulta a 'partidos':", dbError.message);
+        }
+      } catch (err: any) {
+        console.warn("Fallo cargando de tabla 'partidos':", err.message || err);
+      }
+    }
+
+    // 2. Si falló la tabla 'partidos', intentar fallback a 'resultados_oficiales' como respaldo
+    if (!logroSincronizarPartidos && supabase && !esLocalMode) {
       try {
         const { data, error } = await supabase
           .from('resultados_oficiales')
           .select('partido_id, goles_local, goles_visitante, finalizado');
         
         if (!error && data && data.length > 0) {
-          const fetched: Record<number, { L: number; V: number; finalizado: boolean }> = {};
+          const fetched: Record<string | number, { L: number; V: number; finalizado: boolean }> = {};
           data.forEach(item => {
             fetched[item.partido_id] = {
               L: item.goles_local,
@@ -203,7 +313,7 @@ export default function App() {
           });
           setOfficialScores(fetched);
           localStorage.setItem('polla_official_scores_2026', JSON.stringify(fetched));
-          setSyncStatusMsg("¡Marcadores oficiales actualizados desde Supabase con éxito! ✓");
+          setSyncStatusMsg("Marcadores cargados desde la tabla 'resultados_oficiales'. ✓");
           setIsSyncingScores(false);
           return;
         }
@@ -212,25 +322,21 @@ export default function App() {
       }
     }
 
-    // Fallback: Simulamos recibir un JSON comunitario o mantenemos vacíos descriptivos
-    try {
-      // Intentar consultar un JSON libre que podría alojar el organizador del torneo
-      const response = await fetch("https://raw.githubusercontent.com/openfootball/world-cup/master/2026/matches.json")
-        .catch(() => null);
+    if (logroSincronizarPartidos) {
+      setIsSyncingScores(false);
+      return;
+    }
 
-      if (response && response.ok) {
-        setSyncStatusMsg("Sincronizado con API de fútbol abierta. No hay partidos jugados todavía en el calendario de la FIFA.");
+    // Fallback de internet o datos locales offline
+    try {
+      const saved = localStorage.getItem('polla_official_scores_2026');
+      if (saved) {
+        setSyncStatusMsg("Sincronizado. Marcadores cargados de memoria local offline.");
       } else {
-        // Marcadores de prueba explicativos si están guardados locales
-        const saved = localStorage.getItem('polla_official_scores_2026');
-        if (saved) {
-          setSyncStatusMsg("Sincronizado. Marcadores cargados de memoria local.");
-        } else {
-          setSyncStatusMsg("Sincronizado. Aún no se registran partidos oficiales jugados.");
-        }
+        setSyncStatusMsg("Sincronizado. Aún no hay conexión a Supabase, mostrando datos de demostración.");
       }
     } catch (e) {
-      setSyncStatusMsg("Sincronización lista para el inicio del Mundial.");
+      setSyncStatusMsg("Sincronización lista.");
     }
     setIsSyncingScores(false);
   };
@@ -407,7 +513,7 @@ export default function App() {
         }
 
         if (data) {
-          const loadedMap: Record<number, PrediccionType> = {};
+          const loadedMap: Record<string | number, PrediccionType> = {};
           data.forEach(item => {
             loadedMap[item.partido_id] = item.prediccion as PrediccionType;
           });
@@ -498,13 +604,53 @@ export default function App() {
     'Arabia Saudita': 'KSA', 'Senegal': 'SEN', 'Polonia': 'POL', 'Camerún': 'CMR'
   };
 
-  const getFlagEmoji = (countryName: string): string => {
-    const norm = countryName.trim();
-    if (flags[norm]) return flags[norm];
-    for (const [key, val] of Object.entries(flags)) {
-      if (norm.toLowerCase().includes(key.toLowerCase())) return val;
+  const getFlagEmoji = (countryName: string, partido?: Partido, isLocal: boolean = true): ReactNode => {
+    let flagVal = '';
+    if (partido) {
+      const dbFlag = isLocal ? partido.flag_local : partido.flag_visitante;
+      if (dbFlag) flagVal = dbFlag.trim();
     }
-    return '⚽';
+    
+    if (!flagVal) {
+      const norm = countryName.trim();
+      if (flags[norm]) {
+        flagVal = flags[norm];
+      } else {
+        for (const [key, val] of Object.entries(flags)) {
+          if (norm.toLowerCase().includes(key.toLowerCase())) {
+            flagVal = val;
+            break;
+          }
+        }
+      }
+    }
+
+    if (!flagVal) {
+      flagVal = '⚽';
+    }
+
+    const isUrl = typeof flagVal === 'string' && (
+      flagVal.startsWith('http://') || 
+      flagVal.startsWith('https://') || 
+      flagVal.startsWith('/') || 
+      (flagVal.includes('/') && flagVal.includes('.'))
+    );
+
+    if (isUrl) {
+      return (
+        <img 
+          src={flagVal} 
+          alt={countryName} 
+          className="w-12 h-8 object-cover rounded shadow-md border border-[#0d4727]/30 inline-block align-middle" 
+          referrerPolicy="no-referrer"
+          onError={(e) => {
+            e.currentTarget.style.display = 'none';
+          }}
+        />
+      );
+    }
+
+    return flagVal;
   };
 
   const getTeamInitials = (countryName: string): string => {
@@ -538,7 +684,7 @@ export default function App() {
   // ============================================================================
   // CÁLCULO EN TIEMPO REAL DE GRUPOS Y LLAVES SEGÚN APUESTAS
   // ============================================================================
-  const getGroupStandings = (groupName: 'A' | 'B' | 'C' | 'D', partidosList: Partido[], currentApuestas: Record<number, PrediccionType>) => {
+  const getGroupStandings = (groupName: 'A' | 'B' | 'C' | 'D', partidosList: Partido[], currentApuestas: Record<string | number, PrediccionType>) => {
     const groupTeamsMap: Record<string, string[]> = {
       A: ['Argentina', 'Francia', 'Arabia Saudita', 'Polonia'],
       B: ['Brasil', 'España', 'Japón', 'Camerún'],
@@ -559,10 +705,10 @@ export default function App() {
 
     const matchIds = groupMatchesMap[groupName];
     matchIds.forEach(matchId => {
-      const match = partidosList.find(p => p.id === matchId);
+      const match = partidosList.find(p => String(p.id) === String(matchId));
       if (!match) return;
 
-      const prediction = currentApuestas[matchId];
+      const prediction = currentApuestas[matchId] || currentApuestas[String(matchId)];
       let homeWin = false;
       let isDraw = false;
       let awayWin = false;
@@ -604,7 +750,7 @@ export default function App() {
     });
   };
 
-  const getResolvedPartidos = (rawPartidos: Partido[], currentApuestas: Record<number, PrediccionType>): Partido[] => {
+  const getResolvedPartidos = (rawPartidos: Partido[], currentApuestas: Record<string | number, PrediccionType>): Partido[] => {
     const resolved = rawPartidos.map(p => ({ ...p }));
 
     const gA = getGroupStandings('A', resolved, currentApuestas);
@@ -622,16 +768,16 @@ export default function App() {
       return code;
     };
 
-    const getKnockoutWinner = (matchId: number, placeholder: string): string => {
-      const match = resolved.find(p => p.id === matchId);
+    const getKnockoutWinner = (matchId: string | number, placeholder: string): string => {
+      const match = resolved.find(p => String(p.id) === String(matchId));
       if (!match) return placeholder;
 
-      const prediction = currentApuestas[matchId];
+      const prediction = currentApuestas[matchId] || currentApuestas[String(matchId)];
       if (prediction === 'LOCAL') return match.equipo_local;
       if (prediction === 'VISITANTE') return match.equipo_visitante;
       if (prediction === 'EMPATE') return match.equipo_local; // Ventaja penales local
 
-      const score = simulatedScores[matchId];
+      const score = simulatedScores[matchId] || simulatedScores[String(matchId)];
       if (score) {
         if (score.L >= score.V) return match.equipo_local;
         return match.equipo_visitante;
@@ -641,16 +787,17 @@ export default function App() {
 
     // Estructurar Octavos dinámicamente
     resolved.forEach(p => {
-      if (p.id === 13) {
+      const pIdStr = String(p.id);
+      if (pIdStr === '13') {
         p.equipo_local = getTeamByPlaceholder('1A');
         p.equipo_visitante = getTeamByPlaceholder('2B');
-      } else if (p.id === 14) {
+      } else if (pIdStr === '14') {
         p.equipo_local = getTeamByPlaceholder('1B');
         p.equipo_visitante = getTeamByPlaceholder('2A');
-      } else if (p.id === 15) {
+      } else if (pIdStr === '15') {
         p.equipo_local = getTeamByPlaceholder('1C');
         p.equipo_visitante = getTeamByPlaceholder('2D');
-      } else if (p.id === 16) {
+      } else if (pIdStr === '16') {
         p.equipo_local = getTeamByPlaceholder('1D');
         p.equipo_visitante = getTeamByPlaceholder('2C');
       }
@@ -658,10 +805,11 @@ export default function App() {
 
     // Estructurar Cuartos
     resolved.forEach(p => {
-      if (p.id === 17) {
+      const pIdStr = String(p.id);
+      if (pIdStr === '17') {
         p.equipo_local = getKnockoutWinner(13, 'Ganador Octavos 1');
         p.equipo_visitante = getKnockoutWinner(15, 'Ganador Octavos 3');
-      } else if (p.id === 18) {
+      } else if (pIdStr === '18') {
         p.equipo_local = getKnockoutWinner(14, 'Ganador Octavos 2');
         p.equipo_visitante = getKnockoutWinner(16, 'Ganador Octavos 4');
       }
@@ -669,7 +817,8 @@ export default function App() {
 
     // Estructurar la Final
     resolved.forEach(p => {
-      if (p.id === 19) {
+      const pIdStr = String(p.id);
+      if (pIdStr === '19') {
         p.equipo_local = getKnockoutWinner(17, 'Ganador Cuartos 1');
         p.equipo_visitante = getKnockoutWinner(18, 'Ganador Cuartos 2');
       }
@@ -681,7 +830,7 @@ export default function App() {
   // ============================================================================
   // GUARDAR PRONÓSTICO (LOCALSTORAGE + SUPABASE)
   // ============================================================================
-  const handleMakePrediction = async (partidoId: number, prediction: PrediccionType) => {
+  const handleMakePrediction = async (partidoId: string | number, prediction: PrediccionType) => {
     if (!whatsappId) return;
 
     setSavingApuesta(partidoId);
@@ -709,11 +858,17 @@ export default function App() {
     }
 
     try {
+      let dbPartidoId: string | number = partidoId;
+      const parsedNum = Number(partidoId);
+      if (!isNaN(parsedNum) && String(parsedNum) === String(partidoId).trim()) {
+        dbPartidoId = parsedNum;
+      }
+
       const { error } = await supabase
         .from('apuestas')
         .upsert({
           whatsapp_id: whatsappId,
-          partido_id: partidoId,
+          partido_id: dbPartidoId,
           prediccion: prediction,
           updated_at: new Date().toISOString()
         }, { onConflict: 'whatsapp_id,partido_id' });
@@ -738,12 +893,12 @@ export default function App() {
     setSimulatedScores(randomized);
   };
 
-  // Dinamizar el estado del partido en base a la simulación para calcular el avance en cascada
+  // Para los pronósticos/predicciones (brackets de juego), usamos SIEMPRE el 'initialPartidos' mapeado con total resiliencia sin mezclar estructuras.
   const partidosParaResolver = initialPartidos.map(p => {
-    if (simulateResults && [1, 2, 4, 5, 7, 8, 10, 11].includes(p.id)) {
+    if (simulateResults && [1, 2, 4, 5, 7, 8, 10, 11].includes(Number(p.id))) {
       return { ...p, estado: 'finalizado' as const };
     }
-    const official = officialScores[p.id];
+    const official = officialScores[p.id] || officialScores[String(p.id)];
     if (!simulateResults && official && official.finalizado) {
       return { ...p, estado: 'finalizado' as const };
     }
@@ -753,12 +908,24 @@ export default function App() {
   const resolvedPartidos = getResolvedPartidos(partidosParaResolver, apuestas);
 
   // Calcular puntos ganados (Simulado o real para pestaña de resultados)
+  // Compara los pronósticos del usuario con los partidos de la tabla 'partidos' de Supabase (si está poblada), o con la lista local de respaldo
   let totalPoints = 0;
   let totalHits = 0;
-  resolvedPartidos.forEach(m => {
-    const pred = apuestas[m.id];
-    if (pred && m.estado === 'finalizado') {
-      const score = simulateResults ? simulatedScores[m.id] : (officialScores[m.id] ? { L: officialScores[m.id].L, V: officialScores[m.id].V } : null);
+  const currentMatchesListForScores = partidos && partidos.length > 0 ? partidos : resolvedPartidos;
+
+  currentMatchesListForScores.forEach(m => {
+    const pred = apuestas[m.id] || apuestas[String(m.id)];
+    const isFinished = m.estado === 'finalizado' || m.estado === 'FINISHED' || m.status === 'FINISHED';
+    if (pred && isFinished) {
+      const score = simulateResults 
+        ? (simulatedScores[m.id] || simulatedScores[String(m.id)]) 
+        : (officialScores[m.id] || officialScores[String(m.id)]
+            ? { L: (officialScores[m.id] || officialScores[String(m.id)]).L, V: (officialScores[m.id] || officialScores[String(m.id)]).V } 
+            : (m.marcador_local !== undefined && m.marcador_local !== null && m.marcador_visitante !== undefined && m.marcador_visitante !== null
+                ? { L: Number(m.marcador_local), V: Number(m.marcador_visitante) }
+                : null
+              )
+          );
       if (score) {
         let outcome = 'EMPATE';
         if (score.L > score.V) outcome = 'LOCAL';
@@ -1181,7 +1348,8 @@ export default function App() {
         {/* Acordeón de partidos por fases */}
         <div className="flex flex-col gap-4">
           {phasesList.map(phaseName => {
-            const phaseMatches = resolvedPartidos.filter(m => m.fase === phaseName);
+            const currentMatchesList = viewMode === 'resultados' && partidos && partidos.length > 0 ? partidos : resolvedPartidos;
+            const phaseMatches = currentMatchesList.filter(m => m.fase === phaseName);
             if (phaseMatches.length === 0) return null;
             const isOpen = openPhases[phaseName] ?? true;
 
@@ -1220,11 +1388,17 @@ export default function App() {
                 {isOpen && (
                    <div className="p-4 flex flex-col gap-4 divide-y divide-white/10">
                     {phaseMatches.map((partido) => {
-                      const currentSelection = apuestas[partido.id];
+                      const currentSelection = apuestas[partido.id] || apuestas[String(partido.id)];
                       const betSaved = currentSelection !== undefined;
                       const score = simulateResults 
-                        ? (simulatedScores[partido.id] || { L: 0, V: 0 }) 
-                        : (officialScores[partido.id] ? { L: officialScores[partido.id].L, V: officialScores[partido.id].V } : { L: 0, V: 0 });
+                        ? (simulatedScores[partido.id] || simulatedScores[String(partido.id)] || { L: 0, V: 0 }) 
+                        : (officialScores[partido.id] || officialScores[String(partido.id)]
+                            ? { L: (officialScores[partido.id] || officialScores[String(partido.id)]).L, V: (officialScores[partido.id] || officialScores[String(partido.id)]).V } 
+                            : (partido.marcador_local !== undefined && partido.marcador_local !== null && partido.marcador_visitante !== undefined && partido.marcador_visitante !== null
+                                ? { L: Number(partido.marcador_local), V: Number(partido.marcador_visitante) }
+                                : { L: 0, V: 0 }
+                              )
+                          );
 
                       let actualOutcome = 'EMPATE';
                       if (score.L > score.V) actualOutcome = 'LOCAL';
@@ -1262,7 +1436,7 @@ export default function App() {
                               }`}
                             >
                               <span className="text-3xl mb-1 filter drop-shadow">
-                                {getFlagEmoji(partido.equipo_local)}
+                                {getFlagEmoji(partido.equipo_local, partido, true)}
                               </span>
                               <span className="font-mono font-bold text-xs text-slate-100 tracking-tight leading-none uppercase">
                                 {getTeamInitials(partido.equipo_local)}
@@ -1306,7 +1480,7 @@ export default function App() {
                               }`}
                             >
                               <span className="text-3xl mb-1 filter drop-shadow">
-                                {getFlagEmoji(partido.equipo_visitante)}
+                                {getFlagEmoji(partido.equipo_visitante, partido, false)}
                               </span>
                               <span className="font-mono font-bold text-xs text-slate-100 tracking-tight leading-none uppercase">
                                 {getTeamInitials(partido.equipo_visitante)}

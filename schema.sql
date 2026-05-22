@@ -117,3 +117,59 @@ GRANT ALL ON TABLE perfiles TO authenticated;
 GRANT ALL ON TABLE perfiles TO service_role;
 
 
+-- 6. Crear tabla de partidos (para cargar los equipos, fecha, fase y resultados desde allí)
+CREATE TABLE IF NOT EXISTS partidos (
+    id INTEGER PRIMARY KEY,
+    equipo_local TEXT NOT NULL,
+    equipo_visitante TEXT NOT NULL,
+    fecha_hora TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()),
+    fase TEXT NOT NULL DEFAULT 'Fase de Grupos',
+    estado TEXT NOT NULL DEFAULT 'pendiente', -- 'pendiente' o 'finalizado'
+    marcador_local INTEGER,
+    marcador_visitante INTEGER,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now())
+);
+
+-- Habilitar Row Level Security (RLS) en partidos
+ALTER TABLE partidos ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Permitir lectura de todos los partidos" ON partidos;
+CREATE POLICY "Permitir lectura de todos los partidos" 
+ON partidos FOR SELECT 
+USING (true);
+
+DROP POLICY IF EXISTS "Permitir actualizar partidos" ON partidos;
+CREATE POLICY "Permitir actualizar partidos" 
+ON partidos FOR ALL 
+USING (true)
+WITH CHECK (true);
+
+-- Otorgar privilegios públicos explícitos
+GRANT ALL ON TABLE partidos TO anon;
+GRANT ALL ON TABLE partidos TO authenticated;
+GRANT ALL ON TABLE partidos TO service_role;
+
+-- Poblar la tabla de partidos con los 19 encuentros por defecto (Fútbol Mundial 2026)
+INSERT INTO partidos (id, equipo_local, equipo_visitante, fecha_hora, fase, estado, marcador_local, marcador_visitante) VALUES
+(1, 'Argentina', 'Arabia Saudita', '2026-06-11 18:00:00+00', 'Fase de Grupos', 'pendiente', NULL, NULL),
+(2, 'Francia', 'Polonia', '2026-06-12 15:00:00+00', 'Fase de Grupos', 'pendiente', NULL, NULL),
+(3, 'Argentina', 'Francia', '2026-06-16 21:00:00+00', 'Fase de Grupos', 'pendiente', NULL, NULL),
+(4, 'Brasil', 'Camerún', '2026-06-12 18:00:00+00', 'Fase de Grupos', 'pendiente', NULL, NULL),
+(5, 'España', 'Japón', '2026-06-13 15:00:00+00', 'Fase de Grupos', 'pendiente', NULL, NULL),
+(6, 'Brasil', 'España', '2026-06-17 21:00:00+00', 'Fase de Grupos', 'pendiente', NULL, NULL),
+(7, 'Inglaterra', 'Estados Unidos', '2026-06-13 18:00:00+00', 'Fase de Grupos', 'pendiente', NULL, NULL),
+(8, 'Marruecos', 'Ecuador', '2026-06-14 15:00:00+00', 'Fase de Grupos', 'pendiente', NULL, NULL),
+(9, 'Inglaterra', 'Marruecos', '2026-06-18 21:00:00+00', 'Fase de Grupos', 'pendiente', NULL, NULL),
+(10, 'Colombia', 'Italia', '2026-06-14 18:00:00+00', 'Fase de Grupos', 'pendiente', NULL, NULL),
+(11, 'Alemania', 'Canadá', '2026-06-15 15:00:00+00', 'Fase de Grupos', 'pendiente', NULL, NULL),
+(12, 'Alemania', 'Colombia', '2026-06-19 21:00:00+00', 'Fase de Grupos', 'pendiente', NULL, NULL),
+(13, '1A', '2B', '2026-06-22 18:00:00+00', 'Octavos de Final', 'pendiente', NULL, NULL),
+(14, '1B', '2A', '2026-06-23 18:00:00+00', 'Octavos de Final', 'pendiente', NULL, NULL),
+(15, '1C', '2D', '2026-06-24 18:00:00+00', 'Octavos de Final', 'pendiente', NULL, NULL),
+(16, '1D', '2C', '2026-06-25 18:00:00+00', 'Octavos de Final', 'pendiente', NULL, NULL),
+(17, 'Ganador Octavos 1', 'Ganador Octavos 3', '2026-06-28 18:00:00+00', 'Cuartos de Final', 'pendiente', NULL, NULL),
+(18, 'Ganador Octavos 2', 'Ganador Octavos 4', '2026-06-29 18:00:00+00', 'Cuartos de Final', 'pendiente', NULL, NULL),
+(19, 'Ganador Cuartos 1', 'Ganador Cuartos 2', '2026-07-05 20:00:00+00', 'Gran Final', 'pendiente', NULL, NULL)
+ON CONFLICT (id) DO NOTHING;
+
+
