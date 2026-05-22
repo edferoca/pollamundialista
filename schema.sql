@@ -16,14 +16,17 @@ CREATE TABLE IF NOT EXISTS apuestas (
 ALTER TABLE apuestas ENABLE ROW LEVEL SECURITY;
 
 -- Crear políticas para permitir manipulación pública libre (ideal para Prototipado rápido)
+DROP POLICY IF EXISTS "Permitir lectura de todas las apuestas" ON apuestas;
 CREATE POLICY "Permitir lectura de todas las apuestas" 
 ON apuestas FOR SELECT 
 USING (true);
 
+DROP POLICY IF EXISTS "Permitir insertar apuestas" ON apuestas;
 CREATE POLICY "Permitir insertar apuestas" 
 ON apuestas FOR INSERT
 WITH CHECK (true);
 
+DROP POLICY IF EXISTS "Permitir actualizar apuestas" ON apuestas;
 CREATE POLICY "Permitir actualizar apuestas" 
 ON apuestas FOR UPDATE
 USING (true)
@@ -43,10 +46,12 @@ CREATE TABLE IF NOT EXISTS resultados_oficiales (
 ALTER TABLE resultados_oficiales ENABLE ROW LEVEL SECURITY;
 
 -- Crear políticas de acceso amplio (lectura y escritura) para resultados_oficiales
+DROP POLICY IF EXISTS "Permitir lectura de resultados oficiales" ON resultados_oficiales;
 CREATE POLICY "Permitir lectura de resultados oficiales" 
 ON resultados_oficiales FOR SELECT 
 USING (true);
 
+DROP POLICY IF EXISTS "Permitir insertar o modificar resultados oficiales" ON resultados_oficiales;
 CREATE POLICY "Permitir insertar o modificar resultados oficiales" 
 ON resultados_oficiales FOR ALL 
 USING (true)
@@ -95,10 +100,12 @@ CREATE TABLE IF NOT EXISTS perfiles (
 ALTER TABLE perfiles ENABLE ROW LEVEL SECURITY;
 
 -- Políticas libres para perfiles
+DROP POLICY IF EXISTS "Permitir lectura de perfiles" ON perfiles;
 CREATE POLICY "Permitir lectura de perfiles" 
 ON perfiles FOR SELECT 
 USING (true);
 
+DROP POLICY IF EXISTS "Permitir insercion upsert de perfiles" ON perfiles;
 CREATE POLICY "Permitir insercion upsert de perfiles" 
 ON perfiles FOR ALL
 USING (true)

@@ -135,6 +135,8 @@ export default function App() {
       return '';
     }
   });
+  const [nombreInput, setNombreInput] = useState<string>('');
+  const [nombreError, setNombreError] = useState<string | null>(null);
   const [isSavingNombre, setIsSavingNombre] = useState<boolean>(false);
   const [nombreSavedMsg, setNombreSavedMsg] = useState<boolean>(false);
 
@@ -249,6 +251,7 @@ export default function App() {
         const queryName = searchParams.get('nombre') || searchParams.get('name');
         if (queryName) {
           setPersonaNombre(queryName);
+          setNombreInput(queryName);
           localStorage.setItem(`polla_nombre_${whatsappId}`, queryName);
           
           if (!esLocalMode && supabase) {
@@ -271,6 +274,7 @@ export default function App() {
         const saved = localStorage.getItem(`polla_nombre_${whatsappId}`);
         if (saved) {
           setPersonaNombre(saved);
+          setNombreInput(saved);
         }
       } catch (e) {
         console.error("Error leyendo LocalStorage para nombre:", e);
@@ -292,6 +296,7 @@ export default function App() {
 
         if (data && data.nombre) {
           setPersonaNombre(data.nombre);
+          setNombreInput(data.nombre);
           localStorage.setItem(`polla_nombre_${whatsappId}`, data.nombre);
         }
       } catch (err: any) {
@@ -302,8 +307,14 @@ export default function App() {
     cargarPerfil();
   }, [whatsappId]);
 
-  // Guardar el nombre de la persona en Supabase y localmente
+  // Sincronizar el input de texto local con el nombre del perfil
+  useEffect(() => {
+    setNombreInput(personaNombre);
+  }, [personaNombre]);
+
+  // Guardar el nombre de la persona en Supabase y localmente con debounce
   const handleSaveNombre = async (nuevoNombre: string) => {
+    setNombreError(null);
     setPersonaNombre(nuevoNombre);
     try {
       localStorage.setItem(`polla_nombre_${whatsappId}`, nuevoNombre);
@@ -327,18 +338,30 @@ export default function App() {
           updated_at: new Date().toISOString()
         }, { onConflict: 'whatsapp_id' });
 
-      if (error) throw error;
+      if (error) {
+        throw error;
+      }
+      setNombreError(null);
       setNombreSavedMsg(true);
       setTimeout(() => setNombreSavedMsg(false), 2000);
     } catch (err: any) {
-      console.warn("Fallo al guardar nombre en Supabase 'perfiles':", err.message);
-      // Sigue guardado local, así que mostramos feedback positivo igual comentando el canal de red
-      setNombreSavedMsg(true);
-      setTimeout(() => setNombreSavedMsg(false), 2000);
+      console.error("Error directo al guardar nombre en Supabase 'perfiles':", err);
+      setNombreError(err.message || "No se pudo guardar en Supabase. Verifica que creaste la tabla 'perfiles'.");
     } finally {
       setIsSavingNombre(false);
     }
   };
+
+  // Guardado inteligente automático (debounce) tras detener de teclear por 700ms
+  useEffect(() => {
+    if (nombreInput === personaNombre) return;
+
+    const timer = setTimeout(() => {
+      handleSaveNombre(nombreInput);
+    }, 700);
+
+    return () => clearTimeout(timer);
+  }, [nombreInput, personaNombre]);
 
   // ============================================================================
   // CARGA DE DATOS DESDE SUPABASE O LOCALSTORAGE
@@ -904,23 +927,41 @@ export default function App() {
                 <User className="w-5 h-5" />
               </div>
               <div className="flex-grow">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between col-span-2">
                   <span className="text-[9px] font-mono tracking-wider text-[#ebd635] uppercase font-black">NOMBRE DEL PARTICIPANTE</span>
                   {isSavingNombre ? (
-                    <span className="text-[8px] text-emerald-300 animate-pulse font-mono font-bold uppercase">GUARDANDO...</span>
+                    <span className="text-[8px] text-[#ebd635] animate-pulse font-mono font-bold uppercase">GUARDANDO...</span>
                   ) : nombreSavedMsg ? (
                     <span className="text-[8px] text-emerald-400 font-mono font-bold uppercase">✓ GUARDADO</span>
                   ) : null}
                 </div>
-                <div className="relative mt-0.5">
+                <div className="relative mt-0.5 flex gap-1.5">
                   <input
                     type="text"
-                    value={personaNombre}
-                    onChange={(e) => handleSaveNombre(e.target.value)}
+                    value={nombreInput}
+                    onChange={(e) => setNombreInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        handleSaveNombre(nombreInput);
+                      }
+                    }}
                     placeholder="Escribe tu nombre aquí..."
                     className="w-full bg-black/40 border border-white/20 hover:border-white/40 focus:border-[#ebd635] text-white text-xs font-bold font-sans rounded-lg px-2.5 py-1.5 focus:outline-none transition-all placeholder:text-slate-400 placeholder:font-normal"
                   />
+                  <button
+                    onClick={() => handleSaveNombre(nombreInput)}
+                    disabled={isSavingNombre || nombreInput === personaNombre}
+                    className="px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase text-black bg-[#ebd635] hover:bg-[#ebd635]/80 disabled:opacity-40 disabled:bg-white/10 disabled:text-gray-400 font-sans tracking-wide transition-all cursor-pointer select-none"
+                    title="Guardar Nombre"
+                  >
+                    Guardar
+                  </button>
                 </div>
+                {nombreError && (
+                  <div className="text-[9px] text-rose-400 font-medium font-mono leading-tight mt-1 items-start gap-1 p-1 bg-red-950/40 border border-red-900/40 rounded">
+                    <span className="font-bold">⚠️ Error base de datos:</span> {nombreError}
+                  </div>
+                )}
               </div>
             </div>
 
