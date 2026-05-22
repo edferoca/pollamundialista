@@ -16,7 +16,6 @@ import {
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
-
 import { Partido, PrediccionType } from './types';
 import { createClient } from '@supabase/supabase-js';
 
@@ -123,6 +122,22 @@ export default function App() {
   // Menú colapsable de instrucciones SQL de Supabase
   const [showSqlHelp, setShowSqlHelp] = useState<boolean>(false);
 
+  // Estado del nombre de la persona (editable y cargado de Supabase/LocalStorage)
+  const [personaNombre, setPersonaNombre] = useState<string>(() => {
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const queryName = searchParams.get('nombre') || searchParams.get('name');
+      if (queryName) {
+        return queryName;
+      }
+      return '';
+    } catch {
+      return '';
+    }
+  });
+  const [isSavingNombre, setIsSavingNombre] = useState<boolean>(false);
+  const [nombreSavedMsg, setNombreSavedMsg] = useState<boolean>(false);
+
   // Estado de la mini guía interactiva (desplegable)
   const [showGuide, setShowGuide] = useState<boolean>(false);
 
@@ -222,6 +237,108 @@ export default function App() {
   useEffect(() => {
     fetchOfficialScores();
   }, []);
+
+  // Cargar perfil del usuario (nombre asignado a su número de WhatsApp)
+  useEffect(() => {
+    if (!whatsappId) return;
+
+    const cargarPerfil = async () => {
+      // 0. Revisar primero si viene por parámetro en la URL para capturarlo y guardarlo
+      try {
+        const searchParams = new URLSearchParams(window.location.search);
+        const queryName = searchParams.get('nombre') || searchParams.get('name');
+        if (queryName) {
+          setPersonaNombre(queryName);
+          localStorage.setItem(`polla_nombre_${whatsappId}`, queryName);
+          
+          if (!esLocalMode && supabase) {
+            await supabase
+              .from('perfiles')
+              .upsert({
+                whatsapp_id: whatsappId,
+                nombre: queryName,
+                updated_at: new Date().toISOString()
+              }, { onConflict: 'whatsapp_id' });
+          }
+          return;
+        }
+      } catch (urlErr) {
+        console.error("Error leyendo URL params de nombre para inicializar:", urlErr);
+      }
+
+      // 1. Cargar localmente sino vino por URL
+      try {
+        const saved = localStorage.getItem(`polla_nombre_${whatsappId}`);
+        if (saved) {
+          setPersonaNombre(saved);
+        }
+      } catch (e) {
+        console.error("Error leyendo LocalStorage para nombre:", e);
+      }
+
+      if (esLocalMode || !supabase) return;
+
+      // 2. Intentar descargar de Supabase
+      try {
+        const { data, error } = await supabase
+          .from('perfiles')
+          .select('nombre')
+          .eq('whatsapp_id', whatsappId)
+          .maybeSingle();
+
+        if (error) {
+          throw error;
+        }
+
+        if (data && data.nombre) {
+          setPersonaNombre(data.nombre);
+          localStorage.setItem(`polla_nombre_${whatsappId}`, data.nombre);
+        }
+      } catch (err: any) {
+        console.warn("No se pudo cargar el nombre desde Supabase perfiles (puede que falte crear la tabla).", err.message);
+      }
+    };
+
+    cargarPerfil();
+  }, [whatsappId]);
+
+  // Guardar el nombre de la persona en Supabase y localmente
+  const handleSaveNombre = async (nuevoNombre: string) => {
+    setPersonaNombre(nuevoNombre);
+    try {
+      localStorage.setItem(`polla_nombre_${whatsappId}`, nuevoNombre);
+    } catch (e) {
+      console.error(e);
+    }
+
+    if (esLocalMode || !supabase) {
+      setNombreSavedMsg(true);
+      setTimeout(() => setNombreSavedMsg(false), 2000);
+      return;
+    }
+
+    setIsSavingNombre(true);
+    try {
+      const { error } = await supabase
+        .from('perfiles')
+        .upsert({
+          whatsapp_id: whatsappId,
+          nombre: nuevoNombre,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'whatsapp_id' });
+
+      if (error) throw error;
+      setNombreSavedMsg(true);
+      setTimeout(() => setNombreSavedMsg(false), 2000);
+    } catch (err: any) {
+      console.warn("Fallo al guardar nombre en Supabase 'perfiles':", err.message);
+      // Sigue guardado local, así que mostramos feedback positivo igual comentando el canal de red
+      setNombreSavedMsg(true);
+      setTimeout(() => setNombreSavedMsg(false), 2000);
+    } finally {
+      setIsSavingNombre(false);
+    }
+  };
 
   // ============================================================================
   // CARGA DE DATOS DESDE SUPABASE O LOCALSTORAGE
@@ -758,39 +875,65 @@ export default function App() {
           {/* Luz sutil de fondo */}
           <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full filter blur-2xl pointer-events-none"></div>
           
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 relative z-10 mb-4">
-            <div className="flex items-center gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 relative z-10 mb-4 items-center">
+            {/* Columna WhatsApp */}
+            <div className="md:col-span-5 flex items-center gap-3">
               <div className="bg-[#ebd635]/20 text-[#ebd635] p-2.5 rounded-xl border border-[#ebd635]/40 shrink-0">
                 <Smartphone className="w-5 h-5" />
               </div>
-              <div>
-                <span className="text-[9px] font-mono tracking-wider text-emerald-100 uppercase font-black">USUARIO WHATSAPP SELECCIONADO</span>
+              <div className="flex-1 min-w-0">
+                <span className="text-[9px] font-mono tracking-wider text-emerald-200 uppercase font-black font-semibold">USUARIO WHATSAPP SELECCIONADO</span>
                 <h2 className="font-mono text-sm font-black text-white flex items-center gap-2 flex-wrap">
-                  {whatsappId}
-                  <span className="bg-white/20 text-[#ebd635] text-[8px] font-bold px-1.5 py-0.5 rounded border border-white/25">
-                    Único
-                  </span>
+                  <span className="truncate">{whatsappId}</span>
                   {esLocalMode ? (
-                    <span className="inline-flex items-center gap-1 bg-amber-500/20 border border-amber-500/45 text-amber-300 rounded-full px-2 py-0.5 text-[8px] uppercase tracking-wider font-mono font-bold">
-                      ⚠️ MODO LOCAL
+                    <span className="inline-flex items-center gap-1 bg-amber-500/20 border border-amber-500/45 text-amber-300 rounded-full px-1.5 py-0.5 text-[8px] uppercase tracking-wider font-mono font-bold">
+                      LOCAL
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 bg-emerald-500/20 border border-emerald-500/45 text-emerald-100 rounded-full px-2 py-0.5 text-[8px] uppercase tracking-wider font-mono font-bold">
-                      🟢 CONECTADO
+                    <span className="inline-flex items-center gap-1 bg-emerald-500/20 border border-emerald-500/45 text-emerald-100 rounded-full px-1.5 py-0.5 text-[8px] uppercase tracking-wider font-mono font-bold">
+                      CONECTADO
                     </span>
                   )}
                 </h2>
               </div>
             </div>
 
-            {/* Panel de Pronósticos Almacenados: colocado después, mucho más grande */}
-            <div className="flex flex-col items-start sm:items-end justify-center bg-white/10 border border-white/20 px-4 py-2.5 rounded-xl backdrop-blur-md shrink-0 w-full sm:w-auto shadow-md">
-              <span className="font-mono font-black text-3xl sm:text-4xl text-[#ebd635] leading-none mb-1">
-                {Object.keys(apuestas).length}
-              </span>
-              <span className="text-[10px] sm:text-[11px] text-white font-sans font-black uppercase tracking-widest text-center sm:text-right leading-tight">
-                pronósticos almacenados
-              </span>
+            {/* Columna Nombre del Participante */}
+            <div className="md:col-span-4 flex items-center gap-3">
+              <div className="bg-[#ebd635]/20 text-[#ebd635] p-2.5 rounded-xl border border-[#ebd635]/40 shrink-0">
+                <User className="w-5 h-5" />
+              </div>
+              <div className="flex-grow">
+                <div className="flex items-center justify-between">
+                  <span className="text-[9px] font-mono tracking-wider text-[#ebd635] uppercase font-black">NOMBRE DEL PARTICIPANTE</span>
+                  {isSavingNombre ? (
+                    <span className="text-[8px] text-emerald-300 animate-pulse font-mono font-bold uppercase">GUARDANDO...</span>
+                  ) : nombreSavedMsg ? (
+                    <span className="text-[8px] text-emerald-400 font-mono font-bold uppercase">✓ GUARDADO</span>
+                  ) : null}
+                </div>
+                <div className="relative mt-0.5">
+                  <input
+                    type="text"
+                    value={personaNombre}
+                    onChange={(e) => handleSaveNombre(e.target.value)}
+                    placeholder="Escribe tu nombre aquí..."
+                    className="w-full bg-black/40 border border-white/20 hover:border-white/40 focus:border-[#ebd635] text-white text-xs font-bold font-sans rounded-lg px-2.5 py-1.5 focus:outline-none transition-all placeholder:text-slate-400 placeholder:font-normal"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Columna Contador Pronósticos */}
+            <div className="md:col-span-3 flex items-center justify-center bg-white/10 border border-white/20 px-4 py-2 rounded-xl backdrop-blur-md shadow-md h-full min-h-[58px]">
+              <div className="text-center">
+                <span className="font-mono font-black text-2xl text-[#ebd635] leading-none block">
+                  {Object.keys(apuestas).length}
+                </span>
+                <span className="text-[9px] text-white font-sans font-black uppercase tracking-widest leading-none mt-1 block">
+                  PRONÓSTICOS GUARDADOS
+                </span>
+              </div>
             </div>
           </div>
 

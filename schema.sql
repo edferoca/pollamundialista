@@ -82,3 +82,25 @@ INSERT INTO resultados_oficiales (partido_id, goles_local, goles_visitante, fina
 (18, 0, 0, false),
 (19, 0, 0, false)
 ON CONFLICT (partido_id) DO NOTHING;
+
+
+-- 5. Crear tabla de perfiles de usuario (para guardar el nombre asociado al WhatsApp)
+CREATE TABLE IF NOT EXISTS perfiles (
+    whatsapp_id TEXT PRIMARY KEY,
+    nombre TEXT NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now())
+);
+
+-- Habilitar Row Level Security (RLS) en perfiles en Supabase
+ALTER TABLE perfiles ENABLE ROW LEVEL SECURITY;
+
+-- Políticas libres para perfiles
+CREATE POLICY "Permitir lectura de perfiles" 
+ON perfiles FOR SELECT 
+USING (true);
+
+CREATE POLICY "Permitir insercion upsert de perfiles" 
+ON perfiles FOR ALL
+USING (true)
+WITH CHECK (true);
+
