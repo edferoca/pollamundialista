@@ -21,8 +21,8 @@ import { createClient } from '@supabase/supabase-js';
 // ============================================================================
 // Coloca las credenciales de tu proyecto de Supabase. El sistema cargará y guardará
 // automáticamente los datos del usuario de WhatsApp en la tabla "apuestas".
-const SUPABASE_URL = (import.meta as any).env?.VITE_SUPABASE_URL || "";
-const SUPABASE_KEY = (import.meta as any).env?.VITE_SUPABASE_KEY || "";
+const SUPABASE_URL = "https://vghmzifbcxewhmpenaul.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Q8d1LfKxmERLTJKWFMYx6A_JE2S3qel";
 
 // Comprobamos si las credenciales ingresadas son de ejemplo o válidas
 const esLocalMode = !SUPABASE_URL || SUPABASE_URL.startsWith("https://tu-proyecto") || !SUPABASE_KEY;
