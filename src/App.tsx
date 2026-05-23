@@ -1701,7 +1701,13 @@ export default function App() {
             const currentMatchesList = (viewMode === 'resultados' && partidos && partidos.length > 0) 
               ? partidos 
               : (resolvedPartidos || []); 
-            const phaseMatches = currentMatchesList.filter(m => m.fase === phaseName);
+            const phaseMatches = currentMatchesList
+              .filter(m => m.fase === phaseName)
+              .sort((a, b) => {
+                const dateA = a.fecha_hora ? new Date(a.fecha_hora).getTime() : 0;
+                const dateB = b.fecha_hora ? new Date(b.fecha_hora).getTime() : 0;
+                return dateA - dateB;
+              });
             if (phaseMatches.length === 0) return null;
             const isOpen = openPhases[phaseName] ?? true;
 
