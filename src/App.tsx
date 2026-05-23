@@ -147,9 +147,11 @@ export default function App() {
   // Estados colapsables de fases
   const [openPhases, setOpenPhases] = useState<Record<string, boolean>>({
     'Fase de Grupos': false,
+    'Dieciseisavos de Final': false,
     'Octavos de Final': false,
     'Cuartos de Final': false,
     'Semifinales': false,
+    'Tercer Puesto': false,
     'Gran Final': false
   });
 
@@ -228,10 +230,16 @@ export default function App() {
             const stageLower = String(rawStage).toLowerCase().trim();
             if (stageLower.includes('group') || stageLower.includes('grupo')) {
               stageVal = 'Fase de Grupos';
+            } else if (stageLower.includes('32') || stageLower.includes('dieciseis') || stageLower.includes('round of 32')) {
+              stageVal = 'Dieciseisavos de Final';
             } else if (stageLower.includes('octavos') || stageLower.includes('16') || stageLower.includes('round of 16')) {
               stageVal = 'Octavos de Final';
             } else if (stageLower.includes('cuartos') || stageLower.includes('quarter') || stageLower.includes('8') || stageLower.includes('quarterfinals')) {
               stageVal = 'Cuartos de Final';
+            } else if (stageLower.includes('semi')) {
+              stageVal = 'Semifinales';
+            } else if (stageLower.includes('tercer') || stageLower.includes('third') || stageLower.includes('3º') || stageLower.includes('3rd')) {
+              stageVal = 'Tercer Puesto';
             } else if (stageLower.includes('final') || stageLower.includes('grand') || stageLower.includes('gran')) {
               stageVal = 'Gran Final';
             }
@@ -371,6 +379,8 @@ export default function App() {
                 updated_at: new Date().toISOString()
               }, { onConflict: 'whatsapp_id' });
           }
+          setNombreSavedMsg(true);
+          setTimeout(() => setNombreSavedMsg(false), 3000);
           return;
         }
       } catch (urlErr) {
@@ -624,28 +634,49 @@ export default function App() {
     { id: 71, equipo_local: 'Colombia', equipo_visitante: 'Portugal', fecha_hora: '2026-06-27T19:30:00Z', estado: 'pendiente', fase: 'Fase de Grupos' },
     { id: 72, equipo_local: 'República Democrática del Congo', equipo_visitante: 'Uzbekistán', fecha_hora: '2026-06-27T22:00:00Z', estado: 'pendiente', fase: 'Fase de Grupos' },
 
-    // Octavos de Final (73 a 80)
-    { id: 73, equipo_local: '1A', equipo_visitante: '2B', fecha_hora: '2026-06-29T15:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
-    { id: 74, equipo_local: '1B', equipo_visitante: '2A', fecha_hora: '2026-06-29T19:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
-    { id: 75, equipo_local: '1C', equipo_visitante: '2D', fecha_hora: '2026-06-30T15:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
-    { id: 76, equipo_local: '1D', equipo_visitante: '2C', fecha_hora: '2026-06-30T19:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
-    { id: 77, equipo_local: '1E', equipo_visitante: '2F', fecha_hora: '2026-07-01T15:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
-    { id: 78, equipo_local: '1F', equipo_visitante: '2E', fecha_hora: '2026-07-01T19:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
-    { id: 79, equipo_local: '1G', equipo_visitante: '2H', fecha_hora: '2026-07-02T15:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
-    { id: 80, equipo_local: '1H', equipo_visitante: '2G', fecha_hora: '2026-07-02T19:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
+    // Dieciseisavos de Final (73 a 88)
+    { id: 73, equipo_local: '1A', equipo_visitante: '3º Mejor 1', fecha_hora: '2026-06-29T15:00:00Z', estado: 'pendiente', fase: 'Dieciseisavos de Final' },
+    { id: 74, equipo_local: '2A', equipo_visitante: '2B', fecha_hora: '2026-06-29T19:00:00Z', estado: 'pendiente', fase: 'Dieciseisavos de Final' },
+    { id: 75, equipo_local: '1B', equipo_visitante: '3º Mejor 2', fecha_hora: '2026-06-30T15:00:00Z', estado: 'pendiente', fase: 'Dieciseisavos de Final' },
+    { id: 76, equipo_local: '1C', equipo_visitante: '3º Mejor 3', fecha_hora: '2026-06-30T19:00:00Z', estado: 'pendiente', fase: 'Dieciseisavos de Final' },
+    { id: 77, equipo_local: '1D', equipo_visitante: '3º Mejor 4', fecha_hora: '2026-07-01T15:00:00Z', estado: 'pendiente', fase: 'Dieciseisavos de Final' },
+    { id: 78, equipo_local: '2C', equipo_visitante: '2D', fecha_hora: '2026-07-01T19:00:00Z', estado: 'pendiente', fase: 'Dieciseisavos de Final' },
+    { id: 79, equipo_local: '1E', equipo_visitante: '3º Mejor 5', fecha_hora: '2026-07-02T15:00:00Z', estado: 'pendiente', fase: 'Dieciseisavos de Final' },
+    { id: 80, equipo_local: '1F', equipo_visitante: '2E', fecha_hora: '2026-07-02T19:00:00Z', estado: 'pendiente', fase: 'Dieciseisavos de Final' },
+    { id: 81, equipo_local: '1G', equipo_visitante: '3º Mejor 6', fecha_hora: '2026-07-03T15:00:00Z', estado: 'pendiente', fase: 'Dieciseisavos de Final' },
+    { id: 82, equipo_local: '2F', equipo_visitante: '2G', fecha_hora: '2026-07-03T19:00:00Z', estado: 'pendiente', fase: 'Dieciseisavos de Final' },
+    { id: 83, equipo_local: '1H', equipo_visitante: '3º Mejor 7', fecha_hora: '2026-07-04T15:00:00Z', estado: 'pendiente', fase: 'Dieciseisavos de Final' },
+    { id: 84, equipo_local: '1I', equipo_visitante: '3º Mejor 8', fecha_hora: '2026-07-04T19:00:00Z', estado: 'pendiente', fase: 'Dieciseisavos de Final' },
+    { id: 85, equipo_local: '2H', equipo_visitante: '2I', fecha_hora: '2026-07-05T15:00:00Z', estado: 'pendiente', fase: 'Dieciseisavos de Final' },
+    { id: 86, equipo_local: '1J', equipo_visitante: '2K', fecha_hora: '2026-07-05T19:00:00Z', estado: 'pendiente', fase: 'Dieciseisavos de Final' },
+    { id: 87, equipo_local: '1K', equipo_visitante: '2L', fecha_hora: '2026-07-06T15:00:00Z', estado: 'pendiente', fase: 'Dieciseisavos de Final' },
+    { id: 88, equipo_local: '1L', equipo_visitante: '2J', fecha_hora: '2026-07-06T19:00:00Z', estado: 'pendiente', fase: 'Dieciseisavos de Final' },
 
-    // Cuartos de Final (81 a 84)
-    { id: 81, equipo_local: 'Ganador 73', equipo_visitante: 'Ganador 75', fecha_hora: '2026-07-04T15:00:00Z', estado: 'pendiente', fase: 'Cuartos de Final' },
-    { id: 82, equipo_local: 'Ganador 74', equipo_visitante: 'Ganador 76', fecha_hora: '2026-07-04T19:00:00Z', estado: 'pendiente', fase: 'Cuartos de Final' },
-    { id: 83, equipo_local: 'Ganador 77', equipo_visitante: 'Ganador 79', fecha_hora: '2026-07-05T15:00:00Z', estado: 'pendiente', fase: 'Cuartos de Final' },
-    { id: 84, equipo_local: 'Ganador 78', equipo_visitante: 'Ganador 80', fecha_hora: '2026-07-05T19:00:00Z', estado: 'pendiente', fase: 'Cuartos de Final' },
+    // Octavos de Final (89 a 96)
+    { id: 89, equipo_local: 'Ganador 73', equipo_visitante: 'Ganador 74', fecha_hora: '2026-07-08T15:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
+    { id: 90, equipo_local: 'Ganador 75', equipo_visitante: 'Ganador 76', fecha_hora: '2026-07-08T19:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
+    { id: 91, equipo_local: 'Ganador 77', equipo_visitante: 'Ganador 78', fecha_hora: '2026-07-09T15:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
+    { id: 92, equipo_local: 'Ganador 79', equipo_visitante: 'Ganador 80', fecha_hora: '2026-07-09T19:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
+    { id: 93, equipo_local: 'Ganador 81', equipo_visitante: 'Ganador 82', fecha_hora: '2026-07-10T15:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
+    { id: 94, equipo_local: 'Ganador 83', equipo_visitante: 'Ganador 84', fecha_hora: '2026-07-10T19:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
+    { id: 95, equipo_local: 'Ganador 85', equipo_visitante: 'Ganador 86', fecha_hora: '2026-07-11T15:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
+    { id: 96, equipo_local: 'Ganador 87', equipo_visitante: 'Ganador 88', fecha_hora: '2026-07-11T19:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
 
-    // Semifinales (85 a 86)
-    { id: 85, equipo_local: 'Ganador 81', equipo_visitante: 'Ganador 83', fecha_hora: '2026-07-08T19:00:00Z', estado: 'pendiente', fase: 'Semifinales' },
-    { id: 86, equipo_local: 'Ganador 82', equipo_visitante: 'Ganador 84', fecha_hora: '2026-07-09T19:00:00Z', estado: 'pendiente', fase: 'Semifinales' },
+    // Cuartos de Final (97 a 100)
+    { id: 97, equipo_local: 'Ganador 89', equipo_visitante: 'Ganador 90', fecha_hora: '2026-07-13T15:00:00Z', estado: 'pendiente', fase: 'Cuartos de Final' },
+    { id: 98, equipo_local: 'Ganador 91', equipo_visitante: 'Ganador 92', fecha_hora: '2026-07-13T19:00:00Z', estado: 'pendiente', fase: 'Cuartos de Final' },
+    { id: 99, equipo_local: 'Ganador 93', equipo_visitante: 'Ganador 94', fecha_hora: '2026-07-14T15:00:00Z', estado: 'pendiente', fase: 'Cuartos de Final' },
+    { id: 100, equipo_local: 'Ganador 95', equipo_visitante: 'Ganador 96', fecha_hora: '2026-07-14T19:00:00Z', estado: 'pendiente', fase: 'Cuartos de Final' },
 
-    // Gran Final (87)
-    { id: 87, equipo_local: 'Ganador 85', equipo_visitante: 'Ganador 86', fecha_hora: '2026-07-12T19:00:00Z', estado: 'pendiente', fase: 'Gran Final' }
+    // Semifinales (101 a 102)
+    { id: 101, equipo_local: 'Ganador 97', equipo_visitante: 'Ganador 99', fecha_hora: '2026-07-16T19:00:00Z', estado: 'pendiente', fase: 'Semifinales' },
+    { id: 102, equipo_local: 'Ganador 98', equipo_visitante: 'Ganador 100', fecha_hora: '2026-07-17T19:00:00Z', estado: 'pendiente', fase: 'Semifinales' },
+
+    // Tercer Puesto (103)
+    { id: 103, equipo_local: 'Perdedor 101', equipo_visitante: 'Perdedor 102', fecha_hora: '2026-07-18T15:00:00Z', estado: 'pendiente', fase: 'Tercer Puesto' },
+
+    // Gran Final (104)
+    { id: 104, equipo_local: 'Ganador 101', equipo_visitante: 'Ganador 102', fecha_hora: '2026-07-19T19:00:00Z', estado: 'pendiente', fase: 'Gran Final' }
   ];
 
   const flags: Record<string, string> = {
@@ -772,7 +803,7 @@ export default function App() {
   // ============================================================================
   // CÁLCULO EN TIEMPO REAL DE GRUPOS Y LLAVES SEGÚN APUESTAS
   // ============================================================================
-  const getGroupStandings = (groupName: 'A' | 'B' | 'C' | 'D' |'E' | 'F' | 'G' | 'H', partidosList: Partido[], currentApuestas: Record<string | number, PrediccionType>) => {
+  const getGroupStandings = (groupName: 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'I' | 'J' | 'K' | 'L', partidosList: Partido[], currentApuestas: Record<string | number, PrediccionType>) => {
     const groupTeamsMap: Record<string, string[]> = {
       'A': ['México', 'Sudáfrica', 'Corea del Sur', 'República Checa'],
       'B': ['Canadá', 'Bosnia y Herzegovina', 'Catar', 'Suiza'],
@@ -781,7 +812,11 @@ export default function App() {
       'E': ['Costa de Marfil', 'Ecuador', 'Alemania', 'Curazao'],
       'F': ['Países Bajos', 'Japón', 'Suecia', 'Túnez'],
       'G': ['Irán', 'Nueva Zelanda', 'Bélgica', 'Egipto'],
-      'H': ['Arabia Saudita', 'Uruguay', 'España', 'Cabo Verde']
+      'H': ['Arabia Saudita', 'Uruguay', 'España', 'Cabo Verde'],
+      'I': ['Francia', 'Senegal', 'Irak', 'Noruega'],
+      'J': ['Argentina', 'Argelia', 'Austria', 'Jordania'],
+      'K': ['Ghana', 'Panamá', 'Inglaterra', 'Croacia'],
+      'L': ['Portugal', 'República Democrática del Congo', 'Uzbekistán', 'Colombia']
     };
 
     const teams = groupTeamsMap[groupName];
@@ -849,7 +884,7 @@ export default function App() {
 
       const resolved = rawPartidos.map(p => ({ ...p }));
 
-      // 2. Definir Standings
+      // 2. Definir Standings de los 12 grupos
       const standings: Record<string, string[]> = {
           A: getGroupStandings('A', resolved, currentApuestas),
           B: getGroupStandings('B', resolved, currentApuestas),
@@ -858,10 +893,77 @@ export default function App() {
           E: getGroupStandings('E', resolved, currentApuestas),
           F: getGroupStandings('F', resolved, currentApuestas),
           G: getGroupStandings('G', resolved, currentApuestas),
-          H: getGroupStandings('H', resolved, currentApuestas)
+          H: getGroupStandings('H', resolved, currentApuestas),
+          I: getGroupStandings('I', resolved, currentApuestas),
+          J: getGroupStandings('J', resolved, currentApuestas),
+          K: getGroupStandings('K', resolved, currentApuestas),
+          L: getGroupStandings('L', resolved, currentApuestas)
       };
 
+      // Helper para calcular puntos de un equipo en la fase de grupos para desempate de mejores terceros
+      const getTeamPoints = (teamName: string, matches: Partido[]): number => {
+          let points = 0;
+          matches.forEach(p => {
+              if (p.fase !== 'Fase de Grupos') return;
+              if (p.equipo_local !== teamName && p.equipo_visitante !== teamName) return;
+              
+              const pIdStr = String(p.id);
+              const prediction = currentApuestas[pIdStr] || currentApuestas[p.id];
+              let homeWin = false;
+              let isDraw = false;
+              let awayWin = false;
+              let played = false;
+
+              if (prediction) {
+                  played = true;
+                  if (prediction === 'LOCAL') homeWin = true;
+                  else if (prediction === 'EMPATE') isDraw = true;
+                  else if (prediction === 'VISITANTE') awayWin = true;
+              } else {
+                  const score = (typeof simulatedScores !== 'undefined') ? (simulatedScores[pIdStr] || simulatedScores[p.id]) : null;
+                  if (score) {
+                      played = true;
+                      if (score.L > score.V) homeWin = true;
+                      else if (score.L < score.V) awayWin = true;
+                      else isDraw = true;
+                  }
+              }
+
+              if (played) {
+                  const isLocal = p.equipo_local === teamName;
+                  if (homeWin) {
+                      if (isLocal) points += 3;
+                  } else if (awayWin) {
+                      if (!isLocal) points += 3;
+                  } else if (isDraw) {
+                      points += 1;
+                  }
+              }
+          });
+          return points;
+      };
+
+      // Obtener los 8 mejores terceros de los 12 grupos
+      const thirdPlaceTeams = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L'].map(gr => {
+          const team = (standings[gr] && standings[gr][2]) ? standings[gr][2] : `3º ${gr}`;
+          const ptsVal = getTeamPoints(team, resolved);
+          const power = teamPower[team] || 0;
+          return { team, pts: ptsVal, power };
+      });
+
+      // Ordenar terceros por puntos descente y luego poder de equipo
+      thirdPlaceTeams.sort((a, b) => {
+          if (b.pts !== a.pts) return b.pts - a.pts;
+          return b.power - a.power;
+      });
+
+      const bestThirds = thirdPlaceTeams.slice(0, 8).map(x => x.team);
+
       const getTeamByPlaceholder = (code: string): string => {
+          if (code.startsWith('3º Mejor ')) {
+              const idx = parseInt(code.replace('3º Mejor ', ''), 10) - 1;
+              return bestThirds[idx] || code;
+          }
           const pos = code.startsWith('1') ? 0 : 1;
           const gr = code.slice(1);
           return (standings[gr] && standings[gr][pos]) ? standings[gr][pos] : `? ${code}`;
@@ -875,59 +977,116 @@ export default function App() {
           if (prediction === 'LOCAL') return match.equipo_local;
           if (prediction === 'VISITANTE') return match.equipo_visitante;
           
-          // Acceso seguro a simulatedScores
           const score = (typeof simulatedScores !== 'undefined') ? (simulatedScores[matchId] || simulatedScores[String(matchId)]) : null;
           return score ? (score.L >= score.V ? match.equipo_local : match.equipo_visitante) : placeholder;
+      };
+
+      const getKnockoutLoser = (matchId: string | number, placeholder: string): string => {
+          const match = resolved.find(p => String(p.id) === String(matchId));
+          if (!match) return placeholder;
+
+          const prediction = currentApuestas[matchId] || currentApuestas[String(matchId)];
+          if (prediction === 'LOCAL') return match.equipo_visitante;
+          if (prediction === 'VISITANTE') return match.equipo_local;
+          
+          const score = (typeof simulatedScores !== 'undefined') ? (simulatedScores[matchId] || simulatedScores[String(matchId)]) : null;
+          return score ? (score.L >= score.V ? match.equipo_visitante : match.equipo_local) : placeholder;
       };
 
       // 3. Aplicar lógica de Fases
       resolved.forEach(p => {
           const pIdStr = String(p.id);
 
-          const octavosMap: Record<string, { local: string, visit: string }> = {
-              '73': { local: '1A', visit: '2B' }, '74': { local: '1B', visit: '2A' },
-              '75': { local: '1C', visit: '2D' }, '76': { local: '1D', visit: '2C' },
-              '77': { local: '1E', visit: '2F' }, '78': { local: '1F', visit: '2E' },
-              '79': { local: '1G', visit: '2H' }, '80': { local: '1H', visit: '2G' }
+          // Dieciseisavos de Final (73 a 88)
+          const dieciseisavosMap: Record<string, { local: string, visit: string }> = {
+              '73': { local: '1A', visit: '3º Mejor 1' },
+              '74': { local: '2A', visit: '2B' },
+              '75': { local: '1B', visit: '3º Mejor 2' },
+              '76': { local: '1C', visit: '3º Mejor 3' },
+              '77': { local: '1D', visit: '3º Mejor 4' },
+              '78': { local: '2C', visit: '2D' },
+              '79': { local: '1E', visit: '3º Mejor 5' },
+              '80': { local: '1F', visit: '2E' },
+              '81': { local: '1G', visit: '3º Mejor 6' },
+              '82': { local: '2F', visit: '2G' },
+              '83': { local: '1H', visit: '3º Mejor 7' },
+              '84': { local: '1I', visit: '3º Mejor 8' },
+              '85': { local: '2H', visit: '2I' },
+              '86': { local: '1J', visit: '2K' },
+              '87': { local: '1K', visit: '2L' },
+              '88': { local: '1L', visit: '2J' }
           };
 
-          if (octavosMap[pIdStr]) {
-              p.equipo_local = getTeamByPlaceholder(octavosMap[pIdStr].local);
-              p.equipo_visitante = getTeamByPlaceholder(octavosMap[pIdStr].visit);
+          if (dieciseisavosMap[pIdStr]) {
+              p.equipo_local = getTeamByPlaceholder(dieciseisavosMap[pIdStr].local);
+              p.equipo_visitante = getTeamByPlaceholder(dieciseisavosMap[pIdStr].visit);
           }
           
-          // Cuartos
-          if (pIdStr === '81') {
+          // Octavos de final (89 to 96)
+          else if (pIdStr === '89') {
               p.equipo_local = getKnockoutWinner(73, 'Ganador 73');
-              p.equipo_visitante = getKnockoutWinner(75, 'Ganador 75');
-          } else if (pIdStr === '82') {
-              p.equipo_local = getKnockoutWinner(74, 'Ganador 74');
+              p.equipo_visitante = getKnockoutWinner(74, 'Ganador 74');
+          } else if (pIdStr === '90') {
+              p.equipo_local = getKnockoutWinner(75, 'Ganador 75');
               p.equipo_visitante = getKnockoutWinner(76, 'Ganador 76');
-          } else if (pIdStr === '83') {
+          } else if (pIdStr === '91') {
               p.equipo_local = getKnockoutWinner(77, 'Ganador 77');
-              p.equipo_visitante = getKnockoutWinner(79, 'Ganador 79');
-          } else if (pIdStr === '84') {
-              p.equipo_local = getKnockoutWinner(78, 'Ganador 78');
+              p.equipo_visitante = getKnockoutWinner(78, 'Ganador 78');
+          } else if (pIdStr === '92') {
+              p.equipo_local = getKnockoutWinner(79, 'Ganador 79');
               p.equipo_visitante = getKnockoutWinner(80, 'Ganador 80');
-          }
-          
-          // Semifinales
-          else if (pIdStr === '85') {
+          } else if (pIdStr === '93') {
               p.equipo_local = getKnockoutWinner(81, 'Ganador 81');
-              p.equipo_visitante = getKnockoutWinner(83, 'Ganador 83');
-          } else if (pIdStr === '86') {
-              p.equipo_local = getKnockoutWinner(82, 'Ganador 82');
+              p.equipo_visitante = getKnockoutWinner(82, 'Ganador 82');
+          } else if (pIdStr === '94') {
+              p.equipo_local = getKnockoutWinner(83, 'Ganador 83');
               p.equipo_visitante = getKnockoutWinner(84, 'Ganador 84');
-          }
-          
-          // Gran Final
-          else if (pIdStr === '87') {
+          } else if (pIdStr === '95') {
               p.equipo_local = getKnockoutWinner(85, 'Ganador 85');
               p.equipo_visitante = getKnockoutWinner(86, 'Ganador 86');
+          } else if (pIdStr === '96') {
+              p.equipo_local = getKnockoutWinner(87, 'Ganador 87');
+              p.equipo_visitante = getKnockoutWinner(88, 'Ganador 88');
+          }
+          
+          // Cuartos de final (97 to 100)
+          else if (pIdStr === '97') {
+              p.equipo_local = getKnockoutWinner(89, 'Ganador 89');
+              p.equipo_visitante = getKnockoutWinner(90, 'Ganador 90');
+          } else if (pIdStr === '98') {
+              p.equipo_local = getKnockoutWinner(91, 'Ganador 91');
+              p.equipo_visitante = getKnockoutWinner(92, 'Ganador 92');
+          } else if (pIdStr === '99') {
+              p.equipo_local = getKnockoutWinner(93, 'Ganador 93');
+              p.equipo_visitante = getKnockoutWinner(94, 'Ganador 94');
+          } else if (pIdStr === '100') {
+              p.equipo_local = getKnockoutWinner(95, 'Ganador 95');
+              p.equipo_visitante = getKnockoutWinner(96, 'Ganador 96');
+          }
+          
+          // Semifinales (101 to 102)
+          else if (pIdStr === '101') {
+              p.equipo_local = getKnockoutWinner(97, 'Ganador 97');
+              p.equipo_visitante = getKnockoutWinner(99, 'Ganador 99');
+          } else if (pIdStr === '102') {
+              p.equipo_local = getKnockoutWinner(98, 'Ganador 98');
+              p.equipo_visitante = getKnockoutWinner(100, 'Ganador 100');
+          }
+          
+          // Tercer Puesto (103)
+          else if (pIdStr === '103') {
+              p.equipo_local = getKnockoutLoser(101, 'Perdedor 101');
+              p.equipo_visitante = getKnockoutLoser(102, 'Perdedor 102');
+          }
+          
+          // Gran Final (104)
+          else if (pIdStr === '104') {
+              p.equipo_local = getKnockoutWinner(101, 'Ganador 101');
+              p.equipo_visitante = getKnockoutWinner(102, 'Ganador 102');
           }
       });
 
-      return resolved; // <--- ESTO ES LO QUE FALTABA
+      return resolved;
   };
 
   // ============================================================================
@@ -1102,7 +1261,7 @@ export default function App() {
     }
   });
 
-  const phasesList = ['Fase de Grupos', 'Octavos de Final', 'Cuartos de Final', 'Semifinales', 'Gran Final'];
+  const phasesList = ['Fase de Grupos', 'Dieciseisavos de Final', 'Octavos de Final', 'Cuartos de Final', 'Semifinales', 'Tercer Puesto', 'Gran Final'];
 
   if (isSessionClosed) {
     return (
@@ -1229,43 +1388,49 @@ export default function App() {
           <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full filter blur-2xl pointer-events-none"></div>
           
           <div className="grid grid-cols-1 md:grid-cols-12 gap-4 relative z-10 mb-4 items-center">
-            {/* Columna WhatsApp */}
-            <div className="md:col-span-5 flex items-center gap-3">
-              <div className="bg-[#ebd635]/20 text-[#ebd635] p-2.5 rounded-xl border border-[#ebd635]/40 shrink-0">
-                <Smartphone className="w-5 h-5" />
+            {/* Registro Unificado (WhatsApp + Nombre) */}
+            <div className="md:col-span-9 flex flex-col md:flex-row md:items-center gap-4 bg-black/35 border border-white/10 p-3.5 rounded-xl">
+              {/* Información de WhatsApp del Usuario */}
+              <div className="flex items-center gap-3 shrink-0">
+                <div className="bg-[#ebd635]/20 text-[#ebd635] p-3 rounded-full border border-[#ebd635]/40 shadow-inner">
+                  <User className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <span className="text-[9px] font-mono tracking-wider text-[#ebd635] uppercase font-black block">USUARIO / TELÉFONO</span>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <span className="text-xs font-mono font-black text-white shrink-0">{whatsappId}</span>
+                    {esLocalMode ? (
+                      <span className="inline-flex items-center bg-amber-500/20 border border-amber-500/30 text-amber-300 rounded-full px-1.5 py-0.5 text-[8px] tracking-wider uppercase font-mono font-bold">
+                        LOCAL
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 rounded-full px-1.5 py-0.5 text-[8px] tracking-wider uppercase font-mono font-bold">
+                        SYNC
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
-              <div className="flex-1 min-w-0">
-                <span className="text-[9px] font-mono tracking-wider text-emerald-200 uppercase font-black font-semibold">USUARIO WHATSAPP SELECCIONADO</span>
-                <h2 className="font-mono text-sm font-black text-white flex items-center gap-2 flex-wrap">
-                  <span className="truncate">{whatsappId}</span>
-                  {esLocalMode ? (
-                    <span className="inline-flex items-center gap-1 bg-amber-500/20 border border-amber-500/45 text-amber-300 rounded-full px-1.5 py-0.5 text-[8px] uppercase tracking-wider font-mono font-bold">
-                      LOCAL
+
+              {/* Input Enfocado para el Nombre */}
+              <div className="flex-grow">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[9px] font-mono tracking-wider text-emerald-200 uppercase font-black">NOMBRE COMPLETO</span>
+                  {isSavingNombre ? (
+                    <span className="text-[8px] text-[#ebd635] animate-pulse font-mono font-bold uppercase tracking-wider flex items-center gap-1">
+                      <RefreshCw className="w-2.5 h-2.5 animate-spin" /> GUARDANDO...
+                    </span>
+                  ) : nombreSavedMsg ? (
+                    <span className="text-[8px] text-emerald-400 font-mono font-bold uppercase tracking-wider flex items-center gap-1">
+                      ✓ GUARDADO AUTOMÁTICO
                     </span>
                   ) : (
-                    <span className="inline-flex items-center gap-1 bg-emerald-500/20 border border-emerald-500/45 text-emerald-100 rounded-full px-1.5 py-0.5 text-[8px] uppercase tracking-wider font-mono font-bold">
-                      CONECTADO
+                    <span className="text-[8px] text-gray-400 font-mono font-bold uppercase tracking-wider">
+                      GUARDADO INTELIGENTE
                     </span>
                   )}
-                </h2>
-              </div>
-            </div>
-
-            {/* Columna Nombre del Participante */}
-            <div className="md:col-span-4 flex items-center gap-3">
-              <div className="bg-[#ebd635]/20 text-[#ebd635] p-2.5 rounded-xl border border-[#ebd635]/40 shrink-0">
-                <User className="w-5 h-5" />
-              </div>
-              <div className="flex-grow">
-                <div className="flex items-center justify-between col-span-2">
-                  <span className="text-[9px] font-mono tracking-wider text-[#ebd635] uppercase font-black">NOMBRE DEL PARTICIPANTE</span>
-                  {isSavingNombre ? (
-                    <span className="text-[8px] text-[#ebd635] animate-pulse font-mono font-bold uppercase">GUARDANDO...</span>
-                  ) : nombreSavedMsg ? (
-                    <span className="text-[8px] text-emerald-400 font-mono font-bold uppercase">✓ GUARDADO</span>
-                  ) : null}
                 </div>
-                <div className="relative mt-0.5 flex gap-1.5">
+                <div className="relative flex gap-1.5">
                   <input
                     type="text"
                     value={nombreInput}
@@ -1275,20 +1440,20 @@ export default function App() {
                         handleSaveNombre(nombreInput);
                       }
                     }}
-                    placeholder="Escribe tu nombre aquí..."
-                    className="w-full bg-black/40 border border-white/20 hover:border-white/40 focus:border-[#ebd635] text-white text-xs font-bold font-sans rounded-lg px-2.5 py-1.5 focus:outline-none transition-all placeholder:text-slate-400 placeholder:font-normal"
+                    placeholder="Completa tu nombre de participante..."
+                    className="w-full bg-black/40 border border-white/20 hover:border-white/40 focus:border-[#ebd635] text-white text-xs font-bold rounded-xl px-3.5 py-2.5 focus:outline-none transition-all placeholder:text-slate-400/70 placeholder:font-normal focus:shadow-[0_0_12px_rgba(235,214,53,0.15)] shadow-inner"
                   />
                   <button
                     onClick={() => handleSaveNombre(nombreInput)}
                     disabled={isSavingNombre || nombreInput === personaNombre}
-                    className="px-2.5 py-1.5 rounded-lg text-[10px] font-black uppercase text-black bg-[#ebd635] hover:bg-[#ebd635]/80 disabled:opacity-40 disabled:bg-white/10 disabled:text-gray-400 font-sans tracking-wide transition-all cursor-pointer select-none"
+                    className="px-4 py-2.5 rounded-xl text-xs font-black uppercase text-black bg-gradient-to-r from-[#ebd635] to-[#dbc225] hover:brightness-110 disabled:opacity-40 disabled:bg-white/10 disabled:text-gray-400 font-sans tracking-tight transition-all cursor-pointer select-none shrink-0"
                     title="Guardar Nombre"
                   >
                     Guardar
                   </button>
                 </div>
                 {nombreError && (
-                  <div className="text-[9px] text-rose-400 font-medium font-mono leading-tight mt-1 items-start gap-1 p-1 bg-red-950/40 border border-red-900/40 rounded">
+                  <div className="text-[9px] text-rose-300 font-medium font-mono leading-tight mt-1 items-start gap-1 p-1 bg-red-950/40 border border-red-900/40 rounded">
                     <span className="font-bold">⚠️ Error base de datos:</span> {nombreError}
                   </div>
                 )}
@@ -1296,12 +1461,12 @@ export default function App() {
             </div>
 
             {/* Columna Contador Pronósticos */}
-            <div className="md:col-span-3 flex items-center justify-center bg-white/10 border border-white/20 px-4 py-2 rounded-xl backdrop-blur-md shadow-md h-full min-h-[58px]">
+            <div className="md:col-span-3 flex items-center justify-center bg-white/10 border border-white/20 px-4 py-4 rounded-xl backdrop-blur-md shadow-md h-full min-h-[58px] self-stretch">
               <div className="text-center">
                 <span className="font-mono font-black text-2xl text-[#ebd635] leading-none block">
                   {Object.keys(apuestas).length}
                 </span>
-                <span className="text-[9px] text-white font-sans font-black uppercase tracking-widest leading-none mt-1 block">
+                <span className="text-[9px] text-white font-sans font-black uppercase tracking-widest leading-none mt-1.5 block">
                   PRONÓSTICOS GUARDADOS
                 </span>
               </div>
@@ -1546,9 +1711,11 @@ export default function App() {
 
             const phaseIcons: Record<string, string> = {
               'Fase de Grupos': '📅',
+              'Dieciseisavos de Final': '⚔️',
               'Octavos de Final': '⚡',
               'Cuartos de Final': '🔥',
               'Semifinales': '✨',
+              'Tercer Puesto': '🥉',
               'Gran Final': '👑'
             };
 
