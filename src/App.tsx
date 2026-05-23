@@ -115,6 +115,7 @@ export default function App() {
   // Estados visuales de guardado táctil
   const [savingApuesta, setSavingApuesta] = useState<string | number | null>(null);
   const [recentSaved, setRecentSaved] = useState<Record<string | number, string>>({});
+  const [randomizedSuccess, setRandomizedSuccess] = useState<boolean>(false);
 
   // Pestaña activa ('predicciones' | 'resultados')
   const [viewMode, setViewMode] = useState<'predicciones' | 'resultados'>('predicciones');
@@ -145,10 +146,11 @@ export default function App() {
 
   // Estados colapsables de fases
   const [openPhases, setOpenPhases] = useState<Record<string, boolean>>({
-    'Fase de Grupos': true,
-    'Octavos de Final': true,
-    'Cuartos de Final': true,
-    'Gran Final': true
+    'Fase de Grupos': false,
+    'Octavos de Final': false,
+    'Cuartos de Final': false,
+    'Semifinales': false,
+    'Gran Final': false
   });
 
   // Marcadores simulados (para probar puntos en la pestaña "Resultados y Puntos")
@@ -622,22 +624,28 @@ export default function App() {
     { id: 71, equipo_local: 'Colombia', equipo_visitante: 'Portugal', fecha_hora: '2026-06-27T19:30:00Z', estado: 'pendiente', fase: 'Fase de Grupos' },
     { id: 72, equipo_local: 'República Democrática del Congo', equipo_visitante: 'Uzbekistán', fecha_hora: '2026-06-27T22:00:00Z', estado: 'pendiente', fase: 'Fase de Grupos' },
 
+    // Octavos de Final (73 a 80)
+    { id: 73, equipo_local: '1A', equipo_visitante: '2B', fecha_hora: '2026-06-29T15:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
+    { id: 74, equipo_local: '1B', equipo_visitante: '2A', fecha_hora: '2026-06-29T19:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
+    { id: 75, equipo_local: '1C', equipo_visitante: '2D', fecha_hora: '2026-06-30T15:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
+    { id: 76, equipo_local: '1D', equipo_visitante: '2C', fecha_hora: '2026-06-30T19:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
+    { id: 77, equipo_local: '1E', equipo_visitante: '2F', fecha_hora: '2026-07-01T15:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
+    { id: 78, equipo_local: '1F', equipo_visitante: '2E', fecha_hora: '2026-07-01T19:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
+    { id: 79, equipo_local: '1G', equipo_visitante: '2H', fecha_hora: '2026-07-02T15:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
+    { id: 80, equipo_local: '1H', equipo_visitante: '2G', fecha_hora: '2026-07-02T19:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
 
-    // Eliminación directa (Octavos)
-    { id: 73, equipo_local: '1° Grupo A', equipo_visitante: '2° Grupo B', fecha_hora: '2026-07-04T17:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
-    { id: 74, equipo_local: '1° Grupo B', equipo_visitante: '2° Grupo A', fecha_hora: '2026-07-04T20:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
-    { id: 75, equipo_local: '1° Grupo C', equipo_visitante: '2° Grupo D', fecha_hora: '2026-07-05T16:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
-    { id: 76, equipo_local: '1° Grupo D', equipo_visitante: '2° Grupo C', fecha_hora: '2026-07-05T19:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
-    { id: 77, equipo_local: '1° Grupo E', equipo_visitante: '2° Grupo F', fecha_hora: '2026-07-06T14:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
-    { id: 78, equipo_local: '1° Grupo F', equipo_visitante: '2° Grupo E', fecha_hora: '2026-07-06T17:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
-    { id: 79, equipo_local: '1° Grupo G', equipo_visitante: '2° Grupo H', fecha_hora: '2026-07-07T12:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
-    { id: 80, equipo_local: '1° Grupo H', equipo_visitante: '2° Grupo G', fecha_hora: '2026-07-07T15:00:00Z', estado: 'pendiente', fase: 'Octavos de Final' },
-    // Cuartos
-    { id: 17, equipo_local: 'Ganador Octavos 1', equipo_visitante: 'Ganador Octavos 3', fecha_hora: '2026-06-28T18:00:00Z', estado: 'pendiente', fase: 'Cuartos de Final' },
-    { id: 18, equipo_local: 'Ganador Octavos 2', equipo_visitante: 'Ganador Octavos 4', fecha_hora: '2026-06-29T18:00:00Z', estado: 'pendiente', fase: 'Cuartos de Final' },
+    // Cuartos de Final (81 a 84)
+    { id: 81, equipo_local: 'Ganador 73', equipo_visitante: 'Ganador 75', fecha_hora: '2026-07-04T15:00:00Z', estado: 'pendiente', fase: 'Cuartos de Final' },
+    { id: 82, equipo_local: 'Ganador 74', equipo_visitante: 'Ganador 76', fecha_hora: '2026-07-04T19:00:00Z', estado: 'pendiente', fase: 'Cuartos de Final' },
+    { id: 83, equipo_local: 'Ganador 77', equipo_visitante: 'Ganador 79', fecha_hora: '2026-07-05T15:00:00Z', estado: 'pendiente', fase: 'Cuartos de Final' },
+    { id: 84, equipo_local: 'Ganador 78', equipo_visitante: 'Ganador 80', fecha_hora: '2026-07-05T19:00:00Z', estado: 'pendiente', fase: 'Cuartos de Final' },
 
-    // Gran Final Mundialista
-    { id: 19, equipo_local: 'Ganador Cuartos 1', equipo_visitante: 'Ganador Cuartos 2', fecha_hora: '2026-07-05T20:00:00Z', estado: 'pendiente', fase: 'Gran Final' }
+    // Semifinales (85 a 86)
+    { id: 85, equipo_local: 'Ganador 81', equipo_visitante: 'Ganador 83', fecha_hora: '2026-07-08T19:00:00Z', estado: 'pendiente', fase: 'Semifinales' },
+    { id: 86, equipo_local: 'Ganador 82', equipo_visitante: 'Ganador 84', fecha_hora: '2026-07-09T19:00:00Z', estado: 'pendiente', fase: 'Semifinales' },
+
+    // Gran Final (87)
+    { id: 87, equipo_local: 'Ganador 85', equipo_visitante: 'Ganador 86', fecha_hora: '2026-07-12T19:00:00Z', estado: 'pendiente', fase: 'Gran Final' }
   ];
 
   const flags: Record<string, string> = {
@@ -682,6 +690,7 @@ export default function App() {
     'Ghana': 'GHA', 'Panamá': 'PAN', 'República Democrática del Congo': 'COD',
     'Uzbekistán': 'UZB'
   };
+
 
   const getFlagEmoji = (countryName: string, partido?: Partido, isLocal: boolean = true): ReactNode => {
     let flagVal = '';
@@ -763,26 +772,31 @@ export default function App() {
   // ============================================================================
   // CÁLCULO EN TIEMPO REAL DE GRUPOS Y LLAVES SEGÚN APUESTAS
   // ============================================================================
-  const getGroupStandings = (groupName: 'A' | 'B' | 'C' | 'D', partidosList: Partido[], currentApuestas: Record<string | number, PrediccionType>) => {
+  const getGroupStandings = (groupName: 'A' | 'B' | 'C' | 'D' |'E' | 'F' | 'G' | 'H', partidosList: Partido[], currentApuestas: Record<string | number, PrediccionType>) => {
     const groupTeamsMap: Record<string, string[]> = {
-      A: ['Argentina', 'Francia', 'Arabia Saudita', 'Polonia'],
-      B: ['Brasil', 'España', 'Japón', 'Camerún'],
-      C: ['Inglaterra', 'Estados Unidos', 'Marruecos', 'Ecuador'],
-      D: ['Colombia', 'Alemania', 'Italia', 'Canadá']
+      'A': ['México', 'Sudáfrica', 'Corea del Sur', 'República Checa'],
+      'B': ['Canadá', 'Bosnia y Herzegovina', 'Catar', 'Suiza'],
+      'C': ['Haití', 'Escocia', 'Brasil', 'Marruecos'],
+      'D': ['Estados Unidos', 'Paraguay', 'Australia', 'Turquía'],
+      'E': ['Costa de Marfil', 'Ecuador', 'Alemania', 'Curazao'],
+      'F': ['Países Bajos', 'Japón', 'Suecia', 'Túnez'],
+      'G': ['Irán', 'Nueva Zelanda', 'Bélgica', 'Egipto'],
+      'H': ['Arabia Saudita', 'Uruguay', 'España', 'Cabo Verde']
     };
 
     const teams = groupTeamsMap[groupName];
     const pts: Record<string, number> = {};
     teams.forEach(t => { pts[t] = 0; });
 
-    const groupMatchesMap: Record<string, number[]> = {
-      A: [1, 2, 3],
-      B: [4, 5, 6],
-      C: [7, 8, 9],
-      D: [10, 11, 12]
-    };
+    const matchIds = partidosList
+      .filter(p => {
+        const faseLower = String(p.fase || '').toLowerCase();
+        return (faseLower.includes('grupo') || faseLower.includes('group')) && 
+               teams.includes(p.equipo_local) && 
+               teams.includes(p.equipo_visitante);
+      })
+      .map(p => p.id);
 
-    const matchIds = groupMatchesMap[groupName];
     matchIds.forEach(matchId => {
       const match = partidosList.find(p => String(p.id) === String(matchId));
       if (!match) return;
@@ -830,80 +844,90 @@ export default function App() {
   };
 
   const getResolvedPartidos = (rawPartidos: Partido[], currentApuestas: Record<string | number, PrediccionType>): Partido[] => {
-    const resolved = rawPartidos.map(p => ({ ...p }));
+      // 1. Validar entrada
+      if (!rawPartidos || !Array.isArray(rawPartidos)) return [];
 
-    const gA = getGroupStandings('A', resolved, currentApuestas);
-    const gB = getGroupStandings('B', resolved, currentApuestas);
-    const gC = getGroupStandings('C', resolved, currentApuestas);
-    const gD = getGroupStandings('D', resolved, currentApuestas);
+      const resolved = rawPartidos.map(p => ({ ...p }));
 
-    const getTeamByPlaceholder = (code: string): string => {
-      const index = code.startsWith('1') ? 0 : 1;
-      const gr = code.slice(1);
-      if (gr === 'A') return gA[index];
-      if (gr === 'B') return gB[index];
-      if (gr === 'C') return gC[index];
-      if (gr === 'D') return gD[index];
-      return code;
-    };
+      // 2. Definir Standings
+      const standings: Record<string, string[]> = {
+          A: getGroupStandings('A', resolved, currentApuestas),
+          B: getGroupStandings('B', resolved, currentApuestas),
+          C: getGroupStandings('C', resolved, currentApuestas),
+          D: getGroupStandings('D', resolved, currentApuestas),
+          E: getGroupStandings('E', resolved, currentApuestas),
+          F: getGroupStandings('F', resolved, currentApuestas),
+          G: getGroupStandings('G', resolved, currentApuestas),
+          H: getGroupStandings('H', resolved, currentApuestas)
+      };
 
-    const getKnockoutWinner = (matchId: string | number, placeholder: string): string => {
-      const match = resolved.find(p => String(p.id) === String(matchId));
-      if (!match) return placeholder;
+      const getTeamByPlaceholder = (code: string): string => {
+          const pos = code.startsWith('1') ? 0 : 1;
+          const gr = code.slice(1);
+          return (standings[gr] && standings[gr][pos]) ? standings[gr][pos] : `? ${code}`;
+      };
 
-      const prediction = currentApuestas[matchId] || currentApuestas[String(matchId)];
-      if (prediction === 'LOCAL') return match.equipo_local;
-      if (prediction === 'VISITANTE') return match.equipo_visitante;
-      if (prediction === 'EMPATE') return match.equipo_local; // Ventaja penales local
+      const getKnockoutWinner = (matchId: string | number, placeholder: string): string => {
+          const match = resolved.find(p => String(p.id) === String(matchId));
+          if (!match) return placeholder;
 
-      const score = simulatedScores[matchId] || simulatedScores[String(matchId)];
-      if (score) {
-        if (score.L >= score.V) return match.equipo_local;
-        return match.equipo_visitante;
-      }
-      return placeholder;
-    };
+          const prediction = currentApuestas[matchId] || currentApuestas[String(matchId)];
+          if (prediction === 'LOCAL') return match.equipo_local;
+          if (prediction === 'VISITANTE') return match.equipo_visitante;
+          
+          // Acceso seguro a simulatedScores
+          const score = (typeof simulatedScores !== 'undefined') ? (simulatedScores[matchId] || simulatedScores[String(matchId)]) : null;
+          return score ? (score.L >= score.V ? match.equipo_local : match.equipo_visitante) : placeholder;
+      };
 
-    // Estructurar Octavos dinámicamente
-    resolved.forEach(p => {
-      const pIdStr = String(p.id);
-      if (pIdStr === '13') {
-        p.equipo_local = getTeamByPlaceholder('1A');
-        p.equipo_visitante = getTeamByPlaceholder('2B');
-      } else if (pIdStr === '14') {
-        p.equipo_local = getTeamByPlaceholder('1B');
-        p.equipo_visitante = getTeamByPlaceholder('2A');
-      } else if (pIdStr === '15') {
-        p.equipo_local = getTeamByPlaceholder('1C');
-        p.equipo_visitante = getTeamByPlaceholder('2D');
-      } else if (pIdStr === '16') {
-        p.equipo_local = getTeamByPlaceholder('1D');
-        p.equipo_visitante = getTeamByPlaceholder('2C');
-      }
-    });
+      // 3. Aplicar lógica de Fases
+      resolved.forEach(p => {
+          const pIdStr = String(p.id);
 
-    // Estructurar Cuartos
-    resolved.forEach(p => {
-      const pIdStr = String(p.id);
-      if (pIdStr === '17') {
-        p.equipo_local = getKnockoutWinner(13, 'Ganador Octavos 1');
-        p.equipo_visitante = getKnockoutWinner(15, 'Ganador Octavos 3');
-      } else if (pIdStr === '18') {
-        p.equipo_local = getKnockoutWinner(14, 'Ganador Octavos 2');
-        p.equipo_visitante = getKnockoutWinner(16, 'Ganador Octavos 4');
-      }
-    });
+          const octavosMap: Record<string, { local: string, visit: string }> = {
+              '73': { local: '1A', visit: '2B' }, '74': { local: '1B', visit: '2A' },
+              '75': { local: '1C', visit: '2D' }, '76': { local: '1D', visit: '2C' },
+              '77': { local: '1E', visit: '2F' }, '78': { local: '1F', visit: '2E' },
+              '79': { local: '1G', visit: '2H' }, '80': { local: '1H', visit: '2G' }
+          };
 
-    // Estructurar la Final
-    resolved.forEach(p => {
-      const pIdStr = String(p.id);
-      if (pIdStr === '19') {
-        p.equipo_local = getKnockoutWinner(17, 'Ganador Cuartos 1');
-        p.equipo_visitante = getKnockoutWinner(18, 'Ganador Cuartos 2');
-      }
-    });
+          if (octavosMap[pIdStr]) {
+              p.equipo_local = getTeamByPlaceholder(octavosMap[pIdStr].local);
+              p.equipo_visitante = getTeamByPlaceholder(octavosMap[pIdStr].visit);
+          }
+          
+          // Cuartos
+          if (pIdStr === '81') {
+              p.equipo_local = getKnockoutWinner(73, 'Ganador 73');
+              p.equipo_visitante = getKnockoutWinner(75, 'Ganador 75');
+          } else if (pIdStr === '82') {
+              p.equipo_local = getKnockoutWinner(74, 'Ganador 74');
+              p.equipo_visitante = getKnockoutWinner(76, 'Ganador 76');
+          } else if (pIdStr === '83') {
+              p.equipo_local = getKnockoutWinner(77, 'Ganador 77');
+              p.equipo_visitante = getKnockoutWinner(79, 'Ganador 79');
+          } else if (pIdStr === '84') {
+              p.equipo_local = getKnockoutWinner(78, 'Ganador 78');
+              p.equipo_visitante = getKnockoutWinner(80, 'Ganador 80');
+          }
+          
+          // Semifinales
+          else if (pIdStr === '85') {
+              p.equipo_local = getKnockoutWinner(81, 'Ganador 81');
+              p.equipo_visitante = getKnockoutWinner(83, 'Ganador 83');
+          } else if (pIdStr === '86') {
+              p.equipo_local = getKnockoutWinner(82, 'Ganador 82');
+              p.equipo_visitante = getKnockoutWinner(84, 'Ganador 84');
+          }
+          
+          // Gran Final
+          else if (pIdStr === '87') {
+              p.equipo_local = getKnockoutWinner(85, 'Ganador 85');
+              p.equipo_visitante = getKnockoutWinner(86, 'Ganador 86');
+          }
+      });
 
-    return resolved;
+      return resolved; // <--- ESTO ES LO QUE FALTABA
   };
 
   // ============================================================================
@@ -962,19 +986,77 @@ export default function App() {
   };
 
   const handleRandomizeScores = () => {
-    const randomized: Record<number, { L: number; V: number }> = {};
-    for (let i = 1; i <= 19; i++) {
-      randomized[i] = {
+    const randomized: Record<string | number, { L: number; V: number }> = {};
+    initialPartidos.forEach(p => {
+      randomized[p.id] = {
         L: Math.floor(Math.random() * 4),
         V: Math.floor(Math.random() * 3)
       };
-    }
+    });
     setSimulatedScores(randomized);
+  };
+
+  const handleAutoFillRandomPredictions = async () => {
+    if (!whatsappId) return;
+
+    const listToRandomize = initialPartidos;
+    const newApuestas = { ...apuestas };
+
+    listToRandomize.forEach(p => {
+      const options: PrediccionType[] = p.fase === 'Fase de Grupos'
+        ? ['LOCAL', 'EMPATE', 'VISITANTE']
+        : ['LOCAL', 'VISITANTE'];
+      
+      const randomValue = options[Math.floor(Math.random() * options.length)];
+      newApuestas[p.id] = randomValue;
+    });
+
+    setApuestas(newApuestas);
+    setRandomizedSuccess(true);
+    setTimeout(() => setRandomizedSuccess(false), 3000);
+
+    try {
+      localStorage.setItem(`polla_apuestas_${whatsappId}`, JSON.stringify(newApuestas));
+    } catch (err) {
+      console.error(err);
+    }
+
+    if (!esLocalMode && supabase) {
+      setIsLoading(true);
+      try {
+        const batchData = Object.entries(newApuestas).map(([partidoId, prediction]) => {
+          let dbPartidoId: string | number = partidoId;
+          const parsedNum = Number(partidoId);
+          if (!isNaN(parsedNum) && String(parsedNum) === String(partidoId).trim()) {
+            dbPartidoId = parsedNum;
+          }
+          return {
+            whatsapp_id: whatsappId,
+            partido_id: dbPartidoId,
+            prediccion: prediction,
+            updated_at: new Date().toISOString()
+          };
+        });
+
+        const { error } = await supabase
+          .from('apuestas')
+          .upsert(batchData, { onConflict: 'whatsapp_id,partido_id' });
+
+        if (error) {
+          throw error;
+        }
+      } catch (err: any) {
+        console.error("Error guardando autocompletado en Supabase:", err);
+        setSupabaseError(`No se pudo subir a Supabase (${err.message || String(err)}). Se guardaron tus pronósticos de forma local.`);
+      } finally {
+        setIsLoading(false);
+      }
+    }
   };
 
   // Para los pronósticos/predicciones (brackets de juego), usamos SIEMPRE el 'initialPartidos' mapeado con total resiliencia sin mezclar estructuras.
   const partidosParaResolver = initialPartidos.map(p => {
-    if (simulateResults && [1, 2, 4, 5, 7, 8, 10, 11].includes(Number(p.id))) {
+    if (simulateResults) {
       return { ...p, estado: 'finalizado' as const };
     }
     const official = officialScores[p.id] || officialScores[String(p.id)];
@@ -984,7 +1066,9 @@ export default function App() {
     return { ...p, estado: 'pendiente' as const };
   });
 
-  const resolvedPartidos = getResolvedPartidos(partidosParaResolver, apuestas);
+  // Antes: const resolvedPartidos = getResolvedPartidos(partidosParaResolver, apuestas);
+  // CAMBIA A ESTO:
+  const resolvedPartidos = getResolvedPartidos(partidosParaResolver, apuestas) || [];
 
   // Calcular puntos ganados (Simulado o real para pestaña de resultados)
   // Compara los pronósticos del usuario con los partidos de la tabla 'partidos' de Supabase (si está poblada), o con la lista local de respaldo
@@ -1018,7 +1102,7 @@ export default function App() {
     }
   });
 
-  const phasesList = ['Fase de Grupos', 'Octavos de Final', 'Cuartos de Final', 'Gran Final'];
+  const phasesList = ['Fase de Grupos', 'Octavos de Final', 'Cuartos de Final', 'Semifinales', 'Gran Final'];
 
   if (isSessionClosed) {
     return (
@@ -1366,31 +1450,7 @@ export default function App() {
               </div>
             </div>
 
-            {/* Selector de modo Simulación (Demo) vs Real */}
-            <div className="bg-white/18 border border-white/30 p-4 rounded-2xl mb-3 shadow-md shrink-0 backdrop-blur-md">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h4 className="font-display font-extrabold text-[11px] uppercase tracking-wide leading-tight text-[#ebd635] flex items-center gap-1.5">
-                    <span>🧪 SIMULADOR DE PUNTOS DE PRUEBA</span>
-                  </h4>
-                  <p className="text-[10px] text-emerald-300 mt-1 leading-relaxed">
-                    Dado que el Mundial 2026 real no se ha jugado todavía, puedes activar este simulador temporal para ver cómo calcula y evalúa la plataforma los aciertos de tus pronósticos.
-                  </p>
-                </div>
-                <div className="flex items-center shrink-0">
-                  <button
-                    onClick={() => setSimulateResults(!simulateResults)}
-                    className={`font-mono text-[10px] font-black px-3.5 py-2.5 rounded-xl transition-all cursor-pointer select-none active:scale-95 ${
-                      simulateResults 
-                        ? 'bg-[#ebd635] text-slate-950 border border-transparent shadow-md shadow-[#ebd635]/11' 
-                        : 'bg-white/15 text-emerald-300 border border-white/25 hover:text-white hover:bg-white/20'
-                    }`}
-                  >
-                    {simulateResults ? '⚡ SIMULACIÓN ACTIVA' : '📁 SIMULACIÓN APAGADA'}
-                  </button>
-                </div>
-              </div>
-            </div>
+
 
             {/* Sincronizador de Resultados Oficiales Reales */}
             {!simulateResults && (
@@ -1424,10 +1484,58 @@ export default function App() {
           </>
         )}
 
+        {/* Ayuda Inteligente de Relleno Aleatorio */}
+        {viewMode === 'predicciones' && (
+          <div className="bg-[#051e0e]/85 border border-emerald-500/40 p-4 sm:p-5 rounded-2xl mb-4 shadow-xl relative overflow-hidden backdrop-blur-md">
+            {/* Ambient gold-green backlight */}
+            <div className="absolute -top-12 -right-12 w-28 h-28 bg-emerald-500/10 rounded-full filter blur-xl pointer-events-none"></div>
+            
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 relative z-10 text-center sm:text-left">
+              <div className="flex flex-col sm:flex-row items-center gap-3">
+                <div className="text-3xl select-none shrink-0 bg-[#ebd635]/15 p-2 rounded-xl border border-[#ebd635]/30">
+                  ✨
+                </div>
+                <div>
+                  <h4 className="font-display font-black text-[11.5px] sm:text-xs uppercase tracking-wider text-[#ebd635] leading-none">
+                    ¿Si no sabes algo de fútbol? ¡Déjanos ayudarte! 🤝⚽
+                  </h4>
+                  <p className="text-[10px] text-emerald-250 mt-1.5 leading-relaxed max-w-md">
+                    Presiona el botón para rellenar automáticamente todos los partidos de forma <strong>siempre aleatoria y diferente</strong>. ¡Completa tu polla de inmediato!
+                  </p>
+                </div>
+              </div>
+              
+              <div className="w-full sm:w-auto flex flex-col items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleAutoFillRandomPredictions}
+                  className="w-full sm:w-auto bg-gradient-to-r from-emerald-500 to-[#ebd635] hover:from-[#10b981] hover:to-[#ffe741] text-slate-950 font-black text-[10.5px] uppercase tracking-widest px-4 py-3 rounded-xl transition-all duration-300 cursor-pointer shadow-md shadow-emerald-500/20 active:scale-95 flex items-center justify-center gap-1.5 font-sans"
+                >
+                  <span>🎲 RELLENAR AL AZAR</span>
+                </button>
+                <AnimatePresence>
+                  {randomizedSuccess && (
+                    <motion.span
+                      initial={{ opacity: 0, y: -5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -5 }}
+                      className="text-[9px] text-[#ebd635] font-mono font-bold uppercase tracking-wider mt-1"
+                    >
+                      ✓ ¡Completado!
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Acordeón de partidos por fases */}
         <div className="flex flex-col gap-4">
           {phasesList.map(phaseName => {
-            const currentMatchesList = viewMode === 'resultados' && partidos && partidos.length > 0 ? partidos : resolvedPartidos;
+            const currentMatchesList = (viewMode === 'resultados' && partidos && partidos.length > 0) 
+              ? partidos 
+              : (resolvedPartidos || []); 
             const phaseMatches = currentMatchesList.filter(m => m.fase === phaseName);
             if (phaseMatches.length === 0) return null;
             const isOpen = openPhases[phaseName] ?? true;
@@ -1440,6 +1548,7 @@ export default function App() {
               'Fase de Grupos': '📅',
               'Octavos de Final': '⚡',
               'Cuartos de Final': '🔥',
+              'Semifinales': '✨',
               'Gran Final': '👑'
             };
 
@@ -1458,7 +1567,7 @@ export default function App() {
                       {phaseMatches.length} partidos
                     </span>
                   </div>
-                  <span className="text-emerald-300 font-mono text-[9px] font-bold">
+                  <span className="text-white bg-white/15 hover:bg-white/25 border border-white/25 sm:text-xs text-[10.5px] font-black uppercase tracking-widest px-3.5 py-1.5 rounded-xl transition-all shadow-md select-none flex items-center gap-1 shrink-0">
                     {isOpen ? '▲ OCULTAR' : '▼ MOSTRAR'}
                   </span>
                 </button>
@@ -1625,45 +1734,49 @@ export default function App() {
                           ) : (
                             
                             // Botones para predecir (1 - X - 2)
-                            <div className="flex flex-col gap-1.5 border-t border-[#0d4727]/30 pt-2.5">
-                              <div className="w-full">
-                                
-                                <button
-                                  type="button"
-                                  onClick={() => handleMakePrediction(partido.id, 'EMPATE')}
-                                  disabled={savingApuesta !== null}
-                                  className={`w-full rounded-2xl py-3 px-4 text-center font-display text-[11.5px] uppercase font-black tracking-widest transition-all duration-300 cursor-pointer outline-none active:scale-95 shadow-md flex items-center justify-center gap-1.5 ${
-                                    currentSelection === 'EMPATE'
-                                      ? 'bg-emerald-600/20 border-2 border-emerald-400 text-emerald-300 shadow-md shadow-emerald-500/20'
-                                      : 'bg-[#020b05] text-gray-300 hover:text-[#ebd635] border border-[#0d4727] hover:bg-[#04150c]'
-                                  }`}
-                                >
-                                  <span>🤝 EMPATE</span>
-                                </button>
+                            (partido.fase === 'Fase de Grupos' || betSaved) && (
+                              <div className="flex flex-col gap-1.5 border-t border-[#0d4727]/30 pt-2.5">
+                                {partido.fase === 'Fase de Grupos' && (
+                                  <div className="w-full">
+                                    
+                                    <button
+                                      type="button"
+                                      onClick={() => handleMakePrediction(partido.id, 'EMPATE')}
+                                      disabled={savingApuesta !== null}
+                                      className={`w-full rounded-2xl py-3 px-4 text-center font-display text-[11.5px] uppercase font-black tracking-widest transition-all duration-300 cursor-pointer outline-none active:scale-95 shadow-md flex items-center justify-center gap-1.5 ${
+                                        currentSelection === 'EMPATE'
+                                          ? 'bg-emerald-600/20 border-2 border-emerald-400 text-emerald-300 shadow-md shadow-emerald-500/20'
+                                          : 'bg-[#020b05] text-gray-300 hover:text-[#ebd635] border border-[#0d4727] hover:bg-[#04150c]'
+                                      }`}
+                                    >
+                                      <span>🤝 EMPATE</span>
+                                    </button>
 
-                              </div>
- 
-                              {/* Animación indicadora de guardado exitoso */}
-                              <AnimatePresence>
-                                {betSaved && (
-                                  <motion.div
-                                    initial={{ opacity: 0, height: 0 }}
-                                    animate={{ opacity: 1, height: 'auto' }}
-                                    exit={{ opacity: 0, height: 0 }}
-                                    className="overflow-hidden text-center mt-1"
-                                  >
-                                    <div className="inline-flex items-center justify-center gap-1 bg-[#047857]/10 border border-[#047857]/30 text-emerald-400 rounded-xl py-1.5 px-3 text-[10px] font-mono leading-none w-full font-bold">
-                                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                                      <span>✓ Guardado para {whatsappId}:</span>
-                                      <strong className="uppercase text-[#ebd635]">
-                                        {currentSelection === 'LOCAL' ? `Gana ${partido.equipo_local}` : currentSelection === 'EMPATE' ? 'Empate' : `Gana ${partido.equipo_visitante}`}
-                                      </strong>
-                                    </div>
-                                  </motion.div>
+                                  </div>
                                 )}
-                              </AnimatePresence>
- 
-                            </div>
+  
+                                {/* Animación indicadora de guardado exitoso */}
+                                <AnimatePresence>
+                                  {betSaved && (
+                                    <motion.div
+                                      initial={{ opacity: 0, height: 0 }}
+                                      animate={{ opacity: 1, height: 'auto' }}
+                                      exit={{ opacity: 0, height: 0 }}
+                                      className="overflow-hidden text-center mt-1"
+                                    >
+                                      <div className="inline-flex items-center justify-center gap-1 bg-[#047857]/10 border border-[#047857]/30 text-emerald-400 rounded-xl py-1.5 px-3 text-[10px] font-mono leading-none w-full font-bold">
+                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                                        <span>✓ Guardado para {whatsappId}:</span>
+                                        <strong className="uppercase text-[#ebd635]">
+                                          {currentSelection === 'LOCAL' ? `Gana ${partido.equipo_local}` : currentSelection === 'EMPATE' ? 'Empate' : `Gana ${partido.equipo_visitante}`}
+                                        </strong>
+                                      </div>
+                                    </motion.div>
+                                  )}
+                                </AnimatePresence>
+  
+                              </div>
+                            )
                           )}
 
                         </div>
