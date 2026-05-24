@@ -1792,7 +1792,7 @@ export default function App() {
                                 viewMode !== 'resultados' ? 'cursor-pointer active:scale-95 hover:border-emerald-500/60 hover:bg-[#062414]/50' : 'cursor-default'
                               }  ${
                                 currentSelection === 'LOCAL'
-                                  ? 'border-emerald-400 bg-emerald-600/25 text-emerald-300 shadow-lg shadow-emerald-500/20 scale-[1.03] font-bold'
+                                  ? 'border-white bg-white/20 text-white shadow-lg shadow-white/10 scale-[1.04] font-black ring-2 ring-white/10'
                                   : 'border-[#0a2f1b] bg-[#010a04]/90 text-gray-200'
                               }`}
                             >
@@ -1836,7 +1836,7 @@ export default function App() {
                                 viewMode !== 'resultados' ? 'cursor-pointer active:scale-95 hover:border-emerald-500/60 hover:bg-[#062414]/50' : 'cursor-default'
                               } ${
                                 currentSelection === 'VISITANTE'
-                                  ? 'border-emerald-400 bg-emerald-600/25 text-emerald-300 shadow-lg shadow-emerald-500/20 scale-[1.03] font-bold'
+                                  ? 'border-white bg-white/20 text-white shadow-lg shadow-white/10 scale-[1.04] font-black ring-2 ring-white/10'
                                   : 'border-[#0a2f1b] bg-[#010a04]/90 text-gray-200'
                               }`}
                             >
@@ -1918,7 +1918,7 @@ export default function App() {
                                       disabled={savingApuesta !== null}
                                       className={`w-full rounded-2xl py-3 px-4 text-center font-display text-[11.5px] uppercase font-black tracking-widest transition-all duration-300 cursor-pointer outline-none active:scale-95 shadow-md flex items-center justify-center gap-1.5 ${
                                         currentSelection === 'EMPATE'
-                                          ? 'bg-emerald-600/20 border-2 border-emerald-400 text-emerald-300 shadow-md shadow-emerald-500/20'
+                                          ? 'bg-white/20 border-2 border-white text-white shadow-lg shadow-white/10'
                                           : 'bg-[#020b05] text-gray-300 hover:text-[#ebd635] border border-[#0d4727] hover:bg-[#04150c]'
                                       }`}
                                     >
