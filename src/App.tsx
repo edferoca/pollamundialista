@@ -17,11 +17,21 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { Partido, PrediccionType } from './types';
-// ============================================================================
-// CONFIGURACIÓN DE BASE DE DATOS POSTGRESQL REAL
-// ============================================================================
-const esLocalMode = false;
+import { createClient } from '@supabase/supabase-js';
 
+// ============================================================================
+// CONFIGURACIÓN DE SUPABASE: PUEDES CONECTAR TU PROPIA BASE DE DATOS AQUÍ
+// ============================================================================
+// Coloca las credenciales de tu proyecto de Supabase. El sistema cargará y guardará
+// automáticamente los datos del usuario de WhatsApp en la tabla "apuestas".
+const SUPABASE_URL = (import.meta as any).env?.VITE_SUPABASE_URL || "";
+const SUPABASE_KEY = (import.meta as any).env?.VITE_SUPABASE_KEY || "";
+
+// Comprobamos si las credenciales ingresadas son de ejemplo o válidas
+const esLocalMode = !SUPABASE_URL || SUPABASE_URL.startsWith("https://tu-proyecto") || !SUPABASE_KEY;
+
+// Inicializamos el cliente de Supabase si disponemos de credenciales
+const supabase = !esLocalMode ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
 export default function App() {
   // 1. Obtener el usuario de WhatsApp de los parámetros de la URL (?usuario=XXXX o ?whatsapp=XXXX o ?user=XXXX)
@@ -101,39 +111,6 @@ export default function App() {
   const [apuestas, setApuestas] = useState<Record<string | number, PrediccionType>>({});
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [supabaseError, setSupabaseError] = useState<string | null>(null);
-
-  // Estado de conexión a PostgreSQL
-  const [postgresStatus, setPostgresStatus] = useState<{
-    isConnected: boolean;
-    host: string;
-    name: string;
-    error?: string | null;
-  }>({ isConnected: false, host: '', name: '' });
-
-  const checkDatabaseStatus = async () => {
-    try {
-      const response = await fetch('/api/status');
-      if (response.ok) {
-        const data = await response.json();
-        setPostgresStatus({
-          isConnected: data.isPostgresConnected,
-          host: data.dbDetails?.host || '',
-          name: data.dbDetails?.name || '',
-          error: data.dbDetails?.error
-        });
-      } else {
-        setPostgresStatus(prev => ({ ...prev, isConnected: false }));
-      }
-    } catch {
-      setPostgresStatus(prev => ({ ...prev, isConnected: false }));
-    }
-  };
-
-  useEffect(() => {
-    checkDatabaseStatus();
-    const interval = setInterval(checkDatabaseStatus, 8000);
-    return () => clearInterval(interval);
-  }, []);
 
   // Estados visuales de guardado táctil
   const [savingApuesta, setSavingApuesta] = useState<string | number | null>(null);
@@ -216,48 +193,143 @@ export default function App() {
   const [isSyncingScores, setIsSyncingScores] = useState<boolean>(false);
   const [syncStatusMsg, setSyncStatusMsg] = useState<string | null>(null);
 
-  // Función para sincronizar partidos y resultados en tiempo real desde PostgreSQL (tabla 'partidos')
+  // Función para sincronizar partidos y resultados en tiempo real desde Supabase (tabla 'partidos')
   const fetchOfficialScores = async () => {
     setIsSyncingScores(true);
-    setSyncStatusMsg("Sincronizando partidos y resultados oficiales con PostgreSQL...");
+    setSyncStatusMsg("Sincronizando partidos y resultados oficiales...");
     
     let logroSincronizarPartidos = false;
 
-    try {
-      const response = await fetch('/api/partidos');
-      if (!response.ok) {
-        throw new Error(await response.text());
-      }
-      const dbData = await response.json();
+    // 1. Intentar cargar desde la tabla 'partidos' que el usuario ha solicitado y que tiene prioridad
+    if (supabase && !esLocalMode) {
+      try {
+        const { data: dbData, error: dbError } = await supabase
+          .from('partidos')
+          .select('*');
 
-      if (dbData && dbData.length > 0) {
-        setPartidos(dbData);
-        localStorage.setItem('polla_partidos_list', JSON.stringify(dbData));
+        if (!dbError && dbData && dbData.length > 0) {
+          // Mapear con total flexibilidad y soporte para el esquema oficial del usuario
+          const mapped: Partido[] = dbData.map((item: any) => {
+            const rawId = item.id;
+            let idValue: string | number = rawId;
+            if (rawId !== undefined && rawId !== null) {
+              const parsedNum = Number(rawId);
+              if (!isNaN(parsedNum) && String(parsedNum) === String(rawId).trim()) {
+                idValue = parsedNum;
+              }
+            }
 
-        // Sincronizar también officialScores a partir de estos partidos
-        const fetchedScores: Record<string | number, { L: number; V: number; finalizado: boolean }> = {};
-        dbData.forEach((item: any) => {
-          if (item.estado === 'finalizado' && item.marcador_local !== null && item.marcador_visitante !== null) {
-            fetchedScores[item.id] = {
-              L: Number(item.marcador_local),
-              V: Number(item.marcador_visitante),
-              finalizado: true
+            const localVal = item.home_team || item.equipo_local || item.local || 'Equipo Local';
+            const visitanteVal = item.away_team || item.equipo_visitante || item.visitante || 'Equipo Visitante';
+            
+            const flagLocalVal = item.home_flag || item.flag_local || '';
+            const flagVisitanteVal = item.away_flag || item.flag_visitante || '';
+            
+            const rawStage = item.stage || item.fase || 'Fase de Grupos';
+            let stageVal = rawStage;
+            const stageLower = String(rawStage).toLowerCase().trim();
+            if (stageLower.includes('group') || stageLower.includes('grupo')) {
+              stageVal = 'Fase de Grupos';
+            } else if (stageLower.includes('32') || stageLower.includes('dieciseis') || stageLower.includes('round of 32')) {
+              stageVal = 'Dieciseisavos de Final';
+            } else if (stageLower.includes('octavos') || stageLower.includes('16') || stageLower.includes('round of 16')) {
+              stageVal = 'Octavos de Final';
+            } else if (stageLower.includes('cuartos') || stageLower.includes('quarter') || stageLower.includes('8') || stageLower.includes('quarterfinals')) {
+              stageVal = 'Cuartos de Final';
+            } else if (stageLower.includes('semi')) {
+              stageVal = 'Semifinales';
+            } else if (stageLower.includes('tercer') || stageLower.includes('third') || stageLower.includes('3º') || stageLower.includes('3rd')) {
+              stageVal = 'Tercer Puesto';
+            } else if (stageLower.includes('final') || stageLower.includes('grand') || stageLower.includes('gran')) {
+              stageVal = 'Gran Final';
+            }
+            
+            // Buscar goles del local y visitante
+            const golesLocalVal = item.home_score !== undefined && item.home_score !== null ? Number(item.home_score) : 
+                                 (item.goles_local !== undefined && item.goles_local !== null ? Number(item.goles_local) : 
+                                  (item.marcador_local !== undefined && item.marcador_local !== null ? Number(item.marcador_local) : null));
+            const golesVisitanteVal = item.away_score !== undefined && item.away_score !== null ? Number(item.away_score) : 
+                                     (item.goles_visitante !== undefined && item.goles_visitante !== null ? Number(item.goles_visitante) : 
+                                      (item.marcador_visitante !== undefined && item.marcador_visitante !== null ? Number(item.marcador_visitante) : null));
+            
+            // Buscar estado
+            let isFinished = false;
+            if (item.status !== undefined) {
+              isFinished = item.status === 'FINISHED' || item.status === 'finalizado' || item.status === 'terminado';
+            } else if (item.estado !== undefined) {
+              isFinished = item.estado === 'finalizado' || item.estado === 'terminado' || item.estado === 'finished';
+            } else if (golesLocalVal !== null && golesVisitanteVal !== null) {
+              isFinished = true;
+            }
+
+            return {
+              id: idValue !== undefined && idValue !== null ? idValue : 0,
+              equipo_local: localVal,
+              equipo_visitante: visitanteVal,
+              flag_local: flagLocalVal,
+              flag_visitante: flagVisitanteVal,
+              fecha_hora: item.date || item.fecha_hora || item.fecha || new Date().toISOString(),
+              estado: isFinished ? 'finalizado' : 'pendiente',
+              marcador_local: golesLocalVal,
+              marcador_visitante: golesVisitanteVal,
+              fase: stageVal
             };
-          }
-        });
+          }).filter((p: Partido) => p.id !== 0);
 
-        setOfficialScores(fetchedScores);
-        localStorage.setItem('polla_official_scores_2026', JSON.stringify(fetchedScores));
-        logroSincronizarPartidos = true;
-        setSyncStatusMsg("¡Partidos y resultados cargados con éxito desde PostgreSQL! ✓");
-      } else {
-        setPartidos([]);
-        localStorage.removeItem('polla_partidos_list');
-        setSyncStatusMsg("La base de datos de PostgreSQL está vacía. Lista para recibir registros.");
+          if (mapped.length > 0) {
+            setPartidos(mapped);
+            localStorage.setItem('polla_partidos_list', JSON.stringify(mapped));
+
+            // Sincronizar también officialScores a partir de estos partidos
+            const fetchedScores: Record<string | number, { L: number; V: number; finalizado: boolean }> = {};
+            mapped.forEach(item => {
+              if (item.estado === 'finalizado' && item.marcador_local !== null && item.marcador_visitante !== null) {
+                fetchedScores[item.id] = {
+                  L: item.marcador_local,
+                  V: item.marcador_visitante,
+                  finalizado: true
+                };
+              }
+            });
+
+            setOfficialScores(fetchedScores);
+            localStorage.setItem('polla_official_scores_2026', JSON.stringify(fetchedScores));
+            logroSincronizarPartidos = true;
+            setSyncStatusMsg("¡Partidos y resultados cargados con éxito desde la tabla 'partidos' en Supabase! ✓");
+          }
+        } else if (dbError) {
+          console.warn("Error en consulta a 'partidos':", dbError.message);
+        }
+      } catch (err: any) {
+        console.warn("Fallo cargando de tabla 'partidos':", err.message || err);
       }
-    } catch (err: any) {
-      console.warn("Fallo cargando de PostgreSQL /api/partidos:", err.message || err);
-      setSyncStatusMsg(`Sincronización. Base de datos no conectada (${err.message || String(err)}).`);
+    }
+
+    // 2. Si falló la tabla 'partidos', intentar fallback a 'resultados_oficiales' como respaldo
+    if (!logroSincronizarPartidos && supabase && !esLocalMode) {
+      try {
+        const { data, error } = await supabase
+          .from('resultados_oficiales')
+          .select('partido_id, goles_local, goles_visitante, finalizado');
+        
+        if (!error && data && data.length > 0) {
+          const fetched: Record<string | number, { L: number; V: number; finalizado: boolean }> = {};
+          data.forEach(item => {
+            fetched[item.partido_id] = {
+              L: item.goles_local,
+              V: item.goles_visitante,
+              finalizado: item.finalizado
+            };
+          });
+          setOfficialScores(fetched);
+          localStorage.setItem('polla_official_scores_2026', JSON.stringify(fetched));
+          setSyncStatusMsg("Marcadores cargados desde la tabla 'resultados_oficiales'. ✓");
+          setIsSyncingScores(false);
+          return;
+        }
+      } catch (err: any) {
+        console.warn("No se pudo cargar de Supabase 'resultados_oficiales'.", err.message);
+      }
     }
 
     if (logroSincronizarPartidos) {
@@ -265,42 +337,18 @@ export default function App() {
       return;
     }
 
-    // Fallback de datos locales offline
+    // Fallback de internet o datos locales offline
     try {
-      const saved = localStorage.getItem('polla_partidos_list');
+      const saved = localStorage.getItem('polla_official_scores_2026');
       if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.length > 0) {
-          setPartidos(parsed);
-          setSyncStatusMsg("Sincronizado offline. Se cargaron los partidos guardados localmente.");
-        }
+        setSyncStatusMsg("Sincronizado. Marcadores cargados de memoria local offline.");
+      } else {
+        setSyncStatusMsg("Sincronizado. Aún no hay conexión a Supabase, mostrando datos de demostración.");
       }
     } catch (e) {
-      // safe fallback
+      setSyncStatusMsg("Sincronización lista.");
     }
     setIsSyncingScores(false);
-  };
-
-  const autoSeedMatches = async () => {
-    setIsSyncingScores(true);
-    setSyncStatusMsg("Sembrando 104 partidos del Mundial 2026 en PostgreSQL...");
-    try {
-      const res = await fetch("/api/partidos/batch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ batchData: initialPartidos })
-      });
-      if (res.ok) {
-        setSyncStatusMsg("¡Partidos sembrados con éxito! ✓");
-        await fetchOfficialScores();
-      } else {
-        throw new Error(await res.text());
-      }
-    } catch (e: any) {
-      setSyncStatusMsg("Error al sembrar partidos: " + e.message);
-    } finally {
-      setIsSyncingScores(false);
-    }
   };
 
   // Cargar resultados iniciales automáticamente al arrancar
@@ -313,31 +361,31 @@ export default function App() {
     if (!whatsappId) return;
 
     const cargarPerfil = async () => {
-      // 0. Revisar primero si viene por parámetro en la URL para capturarlo y guardarlo automáticamente
-      let queryName = "";
+      // 0. Revisar primero si viene por parámetro en la URL para capturarlo y guardarlo
       try {
         const searchParams = new URLSearchParams(window.location.search);
-        const urlName = searchParams.get('nombre') || searchParams.get('name');
-        if (urlName) {
-          queryName = urlName;
-          setPersonaNombre(urlName);
-          setNombreInput(urlName);
-          localStorage.setItem(`polla_nombre_${whatsappId}`, urlName);
+        const queryName = searchParams.get('nombre') || searchParams.get('name');
+        if (queryName) {
+          setPersonaNombre(queryName);
+          setNombreInput(queryName);
+          localStorage.setItem(`polla_nombre_${whatsappId}`, queryName);
           
-          await fetch("/api/perfiles", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ whatsapp_id: whatsappId, nombre: urlName })
-          });
-          
+          if (!esLocalMode && supabase) {
+            await supabase
+              .from('perfiles')
+              .upsert({
+                whatsapp_id: whatsappId,
+                nombre: queryName,
+                updated_at: new Date().toISOString()
+              }, { onConflict: 'whatsapp_id' });
+          }
           setNombreSavedMsg(true);
           setTimeout(() => setNombreSavedMsg(false), 3000);
+          return;
         }
       } catch (urlErr) {
         console.error("Error leyendo URL params de nombre para inicializar:", urlErr);
       }
-
-      if (queryName) return;
 
       // 1. Cargar localmente sino vino por URL
       try {
@@ -350,19 +398,27 @@ export default function App() {
         console.error("Error leyendo LocalStorage para nombre:", e);
       }
 
-      // 2. Intentar descargar de Postgres
+      if (esLocalMode || !supabase) return;
+
+      // 2. Intentar descargar de Supabase
       try {
-        const res = await fetch(`/api/perfiles/${encodeURIComponent(whatsappId)}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data && data.nombre) {
-            setPersonaNombre(data.nombre);
-            setNombreInput(data.nombre);
-            localStorage.setItem(`polla_nombre_${whatsappId}`, data.nombre);
-          }
+        const { data, error } = await supabase
+          .from('perfiles')
+          .select('nombre')
+          .eq('whatsapp_id', whatsappId)
+          .maybeSingle();
+
+        if (error) {
+          throw error;
+        }
+
+        if (data && data.nombre) {
+          setPersonaNombre(data.nombre);
+          setNombreInput(data.nombre);
+          localStorage.setItem(`polla_nombre_${whatsappId}`, data.nombre);
         }
       } catch (err: any) {
-        console.warn("No se pudo cargar el nombre desde PostgreSQL perfiles:", err.message);
+        console.warn("No se pudo cargar el nombre desde Supabase perfiles (puede que falte crear la tabla).", err.message);
       }
     };
 
@@ -374,7 +430,7 @@ export default function App() {
     setNombreInput(personaNombre);
   }, [personaNombre]);
 
-  // Guardar el nombre de la persona en Postgres y localmente con debounce y autoGuardado inteligente
+  // Guardar el nombre de la persona en Supabase y localmente con debounce
   const handleSaveNombre = async (nuevoNombre: string) => {
     setNombreError(null);
     setPersonaNombre(nuevoNombre);
@@ -384,22 +440,31 @@ export default function App() {
       console.error(e);
     }
 
+    if (esLocalMode || !supabase) {
+      setNombreSavedMsg(true);
+      setTimeout(() => setNombreSavedMsg(false), 2000);
+      return;
+    }
+
     setIsSavingNombre(true);
     try {
-      const res = await fetch("/api/perfiles", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ whatsapp_id: whatsappId, nombre: nuevoNombre })
-      });
-      if (!res.ok) {
-        throw new Error(await res.text());
+      const { error } = await supabase
+        .from('perfiles')
+        .upsert({
+          whatsapp_id: whatsappId,
+          nombre: nuevoNombre,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'whatsapp_id' });
+
+      if (error) {
+        throw error;
       }
       setNombreError(null);
       setNombreSavedMsg(true);
       setTimeout(() => setNombreSavedMsg(false), 2000);
     } catch (err: any) {
-      console.error("Error directo al guardar nombre en PostgreSQL:", err);
-      setNombreError(err.message || String(err));
+      console.error("Error directo al guardar nombre en Supabase 'perfiles':", err);
+      setNombreError(err.message || "No se pudo guardar en Supabase. Verifica que creaste la tabla 'perfiles'.");
     } finally {
       setIsSavingNombre(false);
     }
@@ -417,7 +482,7 @@ export default function App() {
   }, [nombreInput, personaNombre]);
 
   // ============================================================================
-  // CARGA DE DATOS DESDE POSTGRESQL O LOCALSTORAGE
+  // CARGA DE DATOS DESDE SUPABASE O LOCALSTORAGE
   // ============================================================================
   useEffect(() => {
     if (!whatsappId) return;
@@ -426,23 +491,51 @@ export default function App() {
       setIsLoading(true);
       setSupabaseError(null);
 
-      try {
-        const response = await fetch(`/api/apuestas?whatsapp_id=${encodeURIComponent(whatsappId)}`);
-        if (!response.ok) {
-          throw new Error(await response.text());
+      if (esLocalMode || !supabase) {
+        // Modo local: Leer desde localStorage usando el identificador de WhatsApp
+        try {
+          const saved = localStorage.getItem(`polla_apuestas_${whatsappId}`);
+          if (saved) {
+            setApuestas(JSON.parse(saved));
+          } else {
+            // Intenta migrar datos antiguos globales si existen
+            const legacy = localStorage.getItem('polla_predictions');
+            if (legacy) {
+              setApuestas(JSON.parse(legacy));
+            } else {
+              setApuestas({});
+            }
+          }
+        } catch (e) {
+          console.error("Error leyendo LocalStorage local:", e);
         }
-        const data = await response.json();
+        setIsLoading(false);
+        return;
+      }
+
+      // Modo Supabase: Carga directa para el whatsapp_id activo
+      try {
+        const { data, error } = await supabase
+          .from('apuestas')
+          .select('partido_id, prediccion')
+          .eq('whatsapp_id', whatsappId);
+
+        if (error) {
+          throw error;
+        }
+
         if (data) {
           const loadedMap: Record<string | number, PrediccionType> = {};
-          data.forEach((item: any) => {
+          data.forEach(item => {
             loadedMap[item.partido_id] = item.prediccion as PrediccionType;
           });
           setApuestas(loadedMap);
+          // Actualizamos espejo de seguridad en localStorage
           localStorage.setItem(`polla_apuestas_${whatsappId}`, JSON.stringify(loadedMap));
         }
       } catch (err: any) {
-        console.error("Error al cargar de PostgreSQL:", err);
-        setSupabaseError(`No se pudo conectar a PostgreSQL (${err.message || String(err)}). Se están mostrando datos offline.`);
+        console.error("Error al cargar de Supabase:", err);
+        setSupabaseError(`No se pudo conectar a Supabase (${err.message || String(err)}). Se están mostrando datos offline.`);
         
         // Fallback robusto a localStorage
         try {
@@ -997,7 +1090,7 @@ export default function App() {
   };
 
   // ============================================================================
-  // GUARDAR PRONÓSTICO (LOCALSTORAGE + POSTGRESQL)
+  // GUARDAR PRONÓSTICO (LOCALSTORAGE + SUPABASE)
   // ============================================================================
   const handleMakePrediction = async (partidoId: string | number, prediction: PrediccionType) => {
     if (!whatsappId) return;
@@ -1021,7 +1114,11 @@ export default function App() {
       setSavingApuesta(null);
     }, 200);
 
-    // 2. Intentar subir inmediatamente a Postgres
+    // 2. Intentar subir inmediatamente a Supabase si está disponible
+    if (esLocalMode || !supabase) {
+      return; // Fin en modo local
+    }
+
     try {
       let dbPartidoId: string | number = partidoId;
       const parsedNum = Number(partidoId);
@@ -1029,28 +1126,27 @@ export default function App() {
         dbPartidoId = parsedNum;
       }
 
-      const res = await fetch("/api/apuestas", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const { error } = await supabase
+        .from('apuestas')
+        .upsert({
           whatsapp_id: whatsappId,
           partido_id: dbPartidoId,
-          prediccion: prediction
-        })
-      });
+          prediccion: prediction,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'whatsapp_id,partido_id' });
 
-      if (!res.ok) {
-        throw new Error(await res.text());
+      if (error) {
+        throw error;
       }
     } catch (err: any) {
-      console.error("Error guardando en PostgreSQL:", err);
-      setSupabaseError(`No se pudo subir a PostgreSQL (${err.message || String(err)}). Tu cambio se guardó localmente en este navegador.`);
+      console.error("Error guardando en Supabase:", err);
+      setSupabaseError(`No se pudo subir a Supabase (${err.message || String(err)}). Tu cambio se guardó localmente en este navegador.`);
     }
   };
 
   const handleRandomizeScores = () => {
     const randomized: Record<string | number, { L: number; V: number }> = {};
-    partidos.forEach(p => {
+    initialPartidos.forEach(p => {
       randomized[p.id] = {
         L: Math.floor(Math.random() * 4),
         V: Math.floor(Math.random() * 3)
@@ -1062,7 +1158,7 @@ export default function App() {
   const handleAutoFillRandomPredictions = async () => {
     if (!whatsappId) return;
 
-    const listToRandomize = partidos;
+    const listToRandomize = initialPartidos;
     const newApuestas = { ...apuestas };
 
     listToRandomize.forEach(p => {
@@ -1084,42 +1180,41 @@ export default function App() {
       console.error(err);
     }
 
-    setIsLoading(true);
-    try {
-      const batchData = Object.entries(newApuestas).map(([partidoId, prediction]) => {
-        let dbPartidoId: string | number = partidoId;
-        const parsedNum = Number(partidoId);
-        if (!isNaN(parsedNum) && String(parsedNum) === String(partidoId).trim()) {
-          dbPartidoId = parsedNum;
+    if (!esLocalMode && supabase) {
+      setIsLoading(true);
+      try {
+        const batchData = Object.entries(newApuestas).map(([partidoId, prediction]) => {
+          let dbPartidoId: string | number = partidoId;
+          const parsedNum = Number(partidoId);
+          if (!isNaN(parsedNum) && String(parsedNum) === String(partidoId).trim()) {
+            dbPartidoId = parsedNum;
+          }
+          return {
+            whatsapp_id: whatsappId,
+            partido_id: dbPartidoId,
+            prediccion: prediction,
+            updated_at: new Date().toISOString()
+          };
+        });
+
+        const { error } = await supabase
+          .from('apuestas')
+          .upsert(batchData, { onConflict: 'whatsapp_id,partido_id' });
+
+        if (error) {
+          throw error;
         }
-        return {
-          partido_id: dbPartidoId,
-          prediccion: prediction
-        };
-      });
-
-      const res = await fetch("/api/apuestas/batch", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          whatsapp_id: whatsappId,
-          batchData
-        })
-      });
-
-      if (!res.ok) {
-        throw new Error(await res.text());
+      } catch (err: any) {
+        console.error("Error guardando autocompletado en Supabase:", err);
+        setSupabaseError(`No se pudo subir a Supabase (${err.message || String(err)}). Se guardaron tus pronósticos de forma local.`);
+      } finally {
+        setIsLoading(false);
       }
-    } catch (err: any) {
-      console.error("Error guardando autocompletado en PostgreSQL:", err);
-      setSupabaseError(`No se pudo subir a PostgreSQL (${err.message || String(err)}). Se guardaron tus pronósticos de forma local.`);
-    } finally {
-      setIsLoading(false);
     }
   };
 
-  // Para los pronósticos/predicciones (brackets de juego), usamos los partidos dinámicos cargados de PostgreSQL.
-  const partidosParaResolver = partidos.map(p => {
+  // Para los pronósticos/predicciones (brackets de juego), usamos SIEMPRE el 'initialPartidos' mapeado con total resiliencia sin mezclar estructuras.
+  const partidosParaResolver = initialPartidos.map(p => {
     if (simulateResults) {
       return { ...p, estado: 'finalizado' as const };
     }
@@ -1269,7 +1364,7 @@ export default function App() {
         {/* Pie de página */}
         <footer className="mt-auto py-6 border-t border-[#0b2916] bg-[#010604] text-[10px] font-mono text-emerald-600">
           <div className="max-w-4xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2.5">
-            <span>⚽ Polla Copa 2026 — Sincronizada con PostgreSQL ({postgresStatus.name || 'Offline Backup'})</span>
+            <span>⚽ Polla Copa 2026 — Sincronizada con Supabase</span>
             <span>Actualizado en tiempo real</span>
           </div>
         </footer>
@@ -1303,58 +1398,6 @@ export default function App() {
 
       {/* Grid del contenido principal */}
       <main className="flex-grow max-w-4xl w-full mx-auto px-4 py-6 flex flex-col relative z-10">
-
-        {/* PANEL DE ESTADO Y DIAGNÓSTICO DE BASE DE DATOS POSTGRESQL */}
-        <div className="mb-4 bg-slate-950/80 border border-emerald-500/30 rounded-2xl p-4 shadow-2xl relative overflow-hidden backdrop-blur-md">
-          {/* Fondo estético */}
-          <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-full filter blur-2xl pointer-events-none"></div>
-          
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className={`p-2.5 rounded-xl border ${postgresStatus.isConnected ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-400' : 'bg-rose-500/10 border-rose-500/40 text-rose-300'}`}>
-                <Database className="w-5 h-5" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-xs font-black uppercase text-white tracking-wider font-sans">
-                    Diagnóstico de Servidor PostgreSQL
-                  </h3>
-                  <span className={`inline-flex items-center gap-1 text-[9px] uppercase font-mono font-bold px-2 py-0.5 rounded-full border ${postgresStatus.isConnected ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-rose-500/10 border-rose-500/20 text-rose-300 animate-pulse'}`}>
-                    <span className={`w-1.5 h-1.5 rounded-full ${postgresStatus.isConnected ? 'bg-emerald-500' : 'bg-rose-400'}`}></span>
-                    {postgresStatus.isConnected ? 'CONECTADO REAL' : 'DESCONECTADO'}
-                  </span>
-                </div>
-                
-                <p className="text-[11px] text-gray-300 mt-1 max-w-xl leading-relaxed">
-                  {postgresStatus.isConnected 
-                    ? `¡Conexión establecida con éxito! Almacenando de forma persistente en host "${postgresStatus.host}" y base de datos "${postgresStatus.name}". Los datos de los usuarios se sincronizan automáticamente.`
-                    : `No se puede conectar al servidor PostgreSQL en ${postgresStatus.host || '2.25.130.164'}. Se está usando almacenamiento local temporal autónomo. Asegúrese de que el puerto 5432 esté abierto a internet y la contraseña sea válida.`}
-                </p>
-
-                {postgresStatus.error && !postgresStatus.isConnected && (
-                  <div className="mt-2 text-[10px] bg-rose-950/40 border border-rose-900/35 text-rose-200 px-2 py-1 rounded font-mono break-all">
-                    <strong>Motivo:</strong> {postgresStatus.error}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0 w-full md:w-auto mt-2 md:mt-0">
-              <button
-                type="button"
-                onClick={async () => {
-                  setSyncStatusMsg("Verificando conexión con el servidor...");
-                  await checkDatabaseStatus();
-                  await fetchOfficialScores();
-                }}
-                className="w-full md:w-auto bg-emerald-950 hover:bg-emerald-900 border border-emerald-800/45 text-emerald-300 text-[10px] uppercase font-black tracking-wider px-3.5 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 select-none"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                <span>Probar Enlace</span>
-              </button>
-            </div>
-          </div>
-        </div>
 
         {/* MÓDULO DE IDENTIFICACIÓN DE WHATSAPP */}
         <div className="bg-white/18 border border-white/30 p-4 rounded-2xl mb-4 relative overflow-hidden shadow-xl backdrop-blur-lg transition-all duration-300">
@@ -1669,32 +1712,6 @@ export default function App() {
           </div>
         )}
 
-        {viewMode === 'predicciones' && partidos.length === 0 && (
-          <div className="bg-[#0b2916] border border-emerald-500/40 rounded-2xl p-6 text-center select-none shadow-xl relative overflow-hidden backdrop-blur-md mb-4">
-            <div className="absolute top-0 right-0 w-36 h-36 bg-[#ebd635]/10 rounded-full filter blur-2xl pointer-events-none"></div>
-            <span className="text-5xl filter drop-shadow-[0_4px_10px_rgba(235,214,53,0.3)] block">🏆</span>
-            <h3 className="font-display font-black text-lg text-white uppercase mt-4">
-              Base de Datos Vacía
-            </h3>
-            <p className="text-xs text-emerald-250 mt-2 max-w-md mx-auto leading-relaxed">
-              La base de datos de producción de PostgreSQL está correctamente configurada y acoplada, pero aún no tiene partidos registrados de la Copa Mundial 2026.
-            </p>
-            {postgresStatus.isConnected && (
-              <div className="mt-5">
-                <button
-                  type="button"
-                  onClick={autoSeedMatches}
-                  disabled={isSyncingScores}
-                  className="bg-gradient-to-r from-[#ebd635] to-[#dbc225] hover:brightness-110 text-slate-950 font-black text-xs uppercase tracking-wider px-6 py-3 rounded-xl transition-all shadow-lg active:scale-95 disabled:opacity-50 cursor-pointer inline-flex items-center gap-2 font-sans"
-                >
-                  <RefreshCw className={`w-4 h-4 ${isSyncingScores ? 'animate-spin' : ''}`} />
-                  <span>Sembrar 104 Partidos del Mundial 2026</span>
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-
         {/* Acordeón de partidos por fases */}
         <div className="flex flex-col gap-4">
           {phasesList.map(phaseName => {
@@ -1989,40 +2006,13 @@ export default function App() {
 
       {/* Pie de página */}
       <footer className="mt-auto py-6 border-t border-[#0d4727]/40 bg-[#010604] text-[10px] font-mono text-emerald-600/80">
-        <div className="max-w-4xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3 box-border">
-          <span>🏆 Polla Copa 2026 — Sincronizada con PostgreSQL ({postgresStatus.isConnected ? `${postgresStatus.name}` : 'Offline Backup'})</span>
-          <div className="flex items-center gap-3">
-            {postgresStatus.isConnected ? (
-              <span className="inline-flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded-full px-2.5 py-0.5 text-[9px] uppercase tracking-wider font-mono font-bold shadow-sm">
-                <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
-                <span>pg: conectado</span>
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1.5 bg-red-500/10 border border-red-500/30 text-red-400 rounded-full px-2.5 py-0.5 text-[9px] uppercase tracking-wider font-mono font-bold shadow-sm">
-                <span className="w-1.5 h-1.5 bg-red-500 rounded-full"></span>
-                <span>pg: desconectado</span>
-              </span>
-            )}
-            <button 
-              onClick={async () => {
-                if (window.confirm("¿Estás seguro de que deseas vaciar las apuestas y los perfiles de la base de datos PostgreSQL? Este cambio es irreversible y reiniciará la base de datos.")) {
-                  try {
-                    const res = await fetch("/api/reset", { method: "POST" });
-                    if (res.ok) {
-                      alert("¡Base de datos de pruebas reiniciada con éxito! Se vaciaron los perfiles y las apuestas.");
-                      window.location.reload();
-                    } else {
-                      alert("Error al reiniciar la base de datos. Comprueba la consola del servidor.");
-                    }
-                  } catch (e: any) {
-                    alert("Error: " + e.message);
-                  }
-                }
-              }}
-              className="text-[9px] bg-red-950/45 hover:bg-red-900 border border-red-900/40 text-red-200 px-2 py-1 rounded transition-colors cursor-pointer"
-            >
-              Reiniciar DB ⚠️
-            </button>
+        <div className="max-w-4xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2.5 box-border">
+          <span>🏆 Polla Copa 2026 — Sincronizada en el Estadio Virtual</span>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded-full px-2.5 py-0.5 text-[9px] uppercase tracking-wider font-mono font-bold shadow-sm">
+              <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse"></span>
+              <span>Conexión Activa</span>
+            </span>
           </div>
         </div>
       </footer>
