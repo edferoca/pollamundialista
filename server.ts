@@ -298,30 +298,19 @@ app.post('/api/apuestas', async (req, res) => {
 
     // Soporte para batch insert (arreglo de apuestas)
     if (apuestas && Array.isArray(apuestas)) {
-      const values: any[] = [];
-      const valueExpressions: string[] = [];
-      let paramIndex = 1;
-
+      await client.query('BEGIN');
       for (const item of apuestas) {
         if (!item.whatsapp_id || item.partido_id === undefined || !item.prediccion) {
           continue;
         }
-        valueExpressions.push(`($${paramIndex}, $${paramIndex + 1}, $${paramIndex + 2}, NOW())`);
-        values.push(item.whatsapp_id, Number(item.partido_id), item.prediccion);
-        paramIndex += 3;
-      }
-
-      if (valueExpressions.length > 0) {
-        await client.query('BEGIN');
-        const queryText = `
+        await client.query(`
           INSERT INTO apuestas (whatsapp_id, partido_id, prediccion, updated_at)
-          VALUES ${valueExpressions.join(', ')}
+          VALUES ($1, $2, $3, NOW())
           ON CONFLICT (whatsapp_id, partido_id)
           DO UPDATE SET prediccion = EXCLUDED.prediccion, updated_at = NOW()
-        `;
-        await client.query(queryText, values);
-        await client.query('COMMIT');
+        `, [item.whatsapp_id, Number(item.partido_id), item.prediccion]);
       }
+      await client.query('COMMIT');
       return res.json({ success: true, count: apuestas.length });
     }
 

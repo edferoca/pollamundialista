@@ -26,14 +26,15 @@ const esLocalMode = false;
 
 
 export default function App() {
-  // 1. Obtener el usuario de WhatsApp de los parámetros de la URL (?usuario=XXXX o ?whatsapp=XXXX o ?user=XXXX)
+   // 1. Obtener el usuario de WhatsApp de los parámetros de la URL (?usuario=XXXX o ?whatsapp=XXXX o ?user=XXXX o ?phone=XXXX)
   const [whatsappId, setWhatsappId] = useState<string>(() => {
     try {
       const searchParams = new URLSearchParams(window.location.search);
       const queryUser = searchParams.get('usuario') || 
                         searchParams.get('user') || 
                         searchParams.get('whatsapp') || 
-                        searchParams.get('whatsapp_id');
+                        searchParams.get('whatsapp_id') ||
+                        searchParams.get('phone');
       if (queryUser) {
         // Persistimos en localStorage para recordar la sesión de pruebas
         localStorage.setItem('polla_active_whatsapp', queryUser);
@@ -56,7 +57,8 @@ export default function App() {
       const queryUser = searchParams.get('usuario') || 
                         searchParams.get('user') || 
                         searchParams.get('whatsapp') || 
-                        searchParams.get('whatsapp_id');
+                        searchParams.get('whatsapp_id') ||
+                        searchParams.get('phone');
       
       if (queryUser) {
         localStorage.removeItem(`polla_session_closed_${queryUser}`);
@@ -78,7 +80,8 @@ export default function App() {
       const queryUser = searchParams.get('usuario') || 
                         searchParams.get('user') || 
                         searchParams.get('whatsapp') || 
-                        searchParams.get('whatsapp_id');
+                        searchParams.get('whatsapp_id') ||
+                        searchParams.get('phone');
       if (queryUser) {
         localStorage.removeItem(`polla_session_closed_${whatsappId}`);
         setIsSessionClosed(false);
