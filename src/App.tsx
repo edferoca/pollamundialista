@@ -1337,7 +1337,24 @@ export default function App() {
               </div>
             </div>
 
-            <div className="mt-8 pt-4 border-t border-[#092917] text-[10px] font-mono text-gray-400 flex items-center justify-center gap-1.5">
+            <div className="mt-8 flex flex-col gap-4">
+              <button
+                onClick={() => {
+                  try {
+                    localStorage.removeItem(`polla_session_closed_${whatsappId}`);
+                    setIsSessionClosed(false);
+                  } catch (e) {
+                    console.error(e);
+                  }
+                }}
+                className="w-full bg-gradient-to-r from-[#ebd635] to-[#dbc225] hover:brightness-110 border border-[#ebd635]/30 text-slate-950 font-black text-xs py-3.5 px-4 rounded-xl transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg select-none font-sans uppercase tracking-tight active:scale-95"
+              >
+                <span>🔮</span>
+                <span>Ver pronósticos / resultados</span>
+              </button>
+            </div>
+
+            <div className="mt-6 pt-4 border-t border-[#092917] text-[10px] font-mono text-gray-400 flex items-center justify-center gap-1.5">
               <span>Usuario:</span>
               <span className="text-emerald-300 font-bold bg-[#061e11] border border-[#0c301b] px-2 py-0.5 rounded-md">{whatsappId}</span>
             </div>
