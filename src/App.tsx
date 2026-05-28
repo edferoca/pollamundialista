@@ -1119,18 +1119,18 @@ export default function App() {
 
     setIsLoading(true);
     try {
-      const batchData = Object.entries(newApuestas).map(([partidoId, prediction]) => {
-        let dbPartidoId: string | number = partidoId;
-        const parsedNum = Number(partidoId);
-        if (!isNaN(parsedNum) && String(parsedNum) === String(partidoId).trim()) {
-          dbPartidoId = parsedNum;
-        }
-        return {
-          whatsapp_id: whatsappId,
-          partido_id: dbPartidoId,
-          prediccion: prediction
-        };
-      });
+      const batchData = Object.entries(newApuestas)
+        .filter(([partidoId, prediction]) => {
+          const numericId = Number(partidoId);
+          return !isNaN(numericId) && numericId > 0 && (prediction === 'LOCAL' || prediction === 'EMPATE' || prediction === 'VISITANTE');
+        })
+        .map(([partidoId, prediction]) => {
+          return {
+            whatsapp_id: whatsappId,
+            partido_id: Number(partidoId),
+            prediccion: prediction
+          };
+        });
 
       const response = await fetch('/api/apuestas', {
         method: 'POST',
