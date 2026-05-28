@@ -293,14 +293,24 @@ app.get('/api/apuestas/:whatsappId', async (req, res) => {
 // ==========================================
 app.post('/api/apuestas', async (req, res) => {
   const client = await pool.connect();
+  let inTransaction = false;
   try {
     const { whatsappId, partidoId, prediccion, apuestas } = req.body;
+    console.log('📬 [API POST /api/apuestas] Recibiendo petición con body:', {
+      whatsappId,
+      partidoId,
+      prediccion,
+      hasApuestas: !!apuestas,
+      apuestasLength: apuestas && Array.isArray(apuestas) ? apuestas.length : 0
+    });
 
     // Soporte para batch insert (arreglo de apuestas) con consulta única bulk optimizada
     if (apuestas && Array.isArray(apuestas)) {
       const validItems = apuestas.filter(
         item => item.whatsapp_id && item.partido_id !== undefined && item.prediccion
       );
+
+      console.log(`📦 [Bulk APUESTAS] Procesando ${validItems.length} apuestas válidas de ${apuestas.length} recibidas.`);
 
       if (validItems.length > 0) {
         const values: any[] = [];
@@ -321,28 +331,40 @@ app.post('/api/apuestas', async (req, res) => {
         `;
 
         await client.query('BEGIN');
+        inTransaction = true;
         await client.query(queryText, values);
         await client.query('COMMIT');
+        inTransaction = false;
+        console.log(`✅ [Bulk APUESTAS] Guardado con éxito. Cantidad: ${validItems.length}`);
       }
       return res.json({ success: true, count: validItems.length });
     }
 
     // Soporte para single insert
     if (!whatsappId || partidoId === undefined || !prediccion) {
+      console.warn('⚠️ [Single APUESTA] Petición inválida, faltan campos:', { whatsappId, partidoId, prediccion });
       return res.status(400).json({ error: 'Faltan parámetros whatsappId, partidoId o prediccion' });
     }
 
+    console.log(`📝 [Single APUESTA] Insertando: usuario=${whatsappId}, partido=${partidoId}, predicción=${prediccion}`);
     await client.query(`
       INSERT INTO apuestas (whatsapp_id, partido_id, prediccion, updated_at)
       VALUES ($1, $2, $3, NOW())
       ON CONFLICT (whatsapp_id, partido_id)
       DO UPDATE SET prediccion = EXCLUDED.prediccion, updated_at = NOW()
-    `, [whatsappId, partidoId, prediccion]);
+    `, [whatsappId, Number(partidoId), prediccion]);
 
+    console.log(`✅ [Single APUESTA] Guardado con éxito individual.`);
     res.json({ success: true });
   } catch (error: any) {
-    await client.query('ROLLBACK');
-    console.error('Error guardando apuestas:', error);
+    if (inTransaction) {
+      try {
+       await client.query('ROLLBACK');
+      } catch (rollbackErr) {
+        console.error('Error al hacer rollback:', rollbackErr);
+      }
+    }
+    console.error('❌ [API Error] Error guardando apuestas:', error);
     res.status(500).json({ error: error.message || 'Error del servidor PostgreSQL' });
   } finally {
     client.release();

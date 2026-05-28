@@ -1432,6 +1432,28 @@ export default function App() {
             </div>
           </div>
 
+          {/* Error de conexión o base de datos */}
+          {supabaseError && (
+            <div className="bg-red-950/70 border border-red-500/50 p-3 rounded-xl flex items-start gap-2.5 text-red-200 mt-3 mb-1.5 relative z-10 animate-pulse">
+              <AlertCircle className="w-5 h-5 text-rose-400 mt-0.5 shrink-0" />
+              <div>
+                <p className="text-xs font-black uppercase tracking-wider text-rose-300 font-sans">¡Atención! Error de Base de Datos</p>
+                <p className="text-[10.5px] text-red-300 font-mono mt-0.5 leading-relaxed">{supabaseError}</p>
+                <div className="mt-1.5 flex gap-1.5">
+                  <button 
+                    onClick={() => {
+                      setSupabaseError(null);
+                      window.location.reload();
+                    }}
+                    className="bg-rose-500/20 hover:bg-rose-500/40 border border-rose-500/40 text-[9px] font-bold font-sans uppercase tracking-wider px-2 py-1 rounded"
+                  >
+                    Reintentar Conexión
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Estado de conexión con Supabase */}
           {isLoading && (
             <div className="flex flex-wrap items-center mt-3 pt-3 border-t border-white/20 justify-between gap-2.5 relative z-10">
