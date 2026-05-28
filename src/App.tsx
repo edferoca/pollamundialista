@@ -17,21 +17,13 @@ import {
   ChevronUp
 } from 'lucide-react';
 import { Partido, PrediccionType } from './types';
-import { createClient } from '@supabase/supabase-js';
-
 // ============================================================================
-// CONFIGURACIÓN DE SUPABASE: PUEDES CONECTAR TU PROPIA BASE DE DATOS AQUÍ
+// CONFIGURACIÓN DEL SERVIDOR SEGURO POSTGRESQL API
 // ============================================================================
-// Coloca las credenciales de tu proyecto de Supabase. El sistema cargará y guardará
-// automáticamente los datos del usuario de WhatsApp en la tabla "apuestas".
-const SUPABASE_URL = (import.meta as any).env?.VITE_SUPABASE_URL || "";
-const SUPABASE_KEY = (import.meta as any).env?.VITE_SUPABASE_KEY || "";
+// El cliente se conecta a las rutas del servidor Express interno (/api), el cual
+// realiza consultas seguras a tu VPS PostgreSQL sin exponer credenciales.
+const esLocalMode = false;
 
-// Comprobamos si las credenciales ingresadas son de ejemplo o válidas
-const esLocalMode = !SUPABASE_URL || SUPABASE_URL.startsWith("https://tu-proyecto") || !SUPABASE_KEY;
-
-// Inicializamos el cliente de Supabase si disponemos de credenciales
-const supabase = !esLocalMode ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
 export default function App() {
   // 1. Obtener el usuario de WhatsApp de los parámetros de la URL (?usuario=XXXX o ?whatsapp=XXXX o ?user=XXXX)
@@ -193,21 +185,19 @@ export default function App() {
   const [isSyncingScores, setIsSyncingScores] = useState<boolean>(false);
   const [syncStatusMsg, setSyncStatusMsg] = useState<string | null>(null);
 
-  // Función para sincronizar partidos y resultados en tiempo real desde Supabase (tabla 'partidos')
+  // Función para sincronizar partidos y resultados en tiempo real desde nuestro VPS Postgres seguro
   const fetchOfficialScores = async () => {
     setIsSyncingScores(true);
     setSyncStatusMsg("Sincronizando partidos y resultados oficiales...");
     
     let logroSincronizarPartidos = false;
 
-    // 1. Intentar cargar desde la tabla 'partidos' que el usuario ha solicitado y que tiene prioridad
-    if (supabase && !esLocalMode) {
-      try {
-        const { data: dbData, error: dbError } = await supabase
-          .from('partidos')
-          .select('*');
-
-        if (!dbError && dbData && dbData.length > 0) {
+    // 1. Intentar cargar partidos de Postgres
+    try {
+      const response = await fetch('/api/partidos');
+      if (response.ok) {
+        const dbData = await response.json();
+        if (dbData && dbData.length > 0) {
           // Mapear con total flexibilidad y soporte para el esquema oficial del usuario
           const mapped: Partido[] = dbData.map((item: any) => {
             const rawId = item.id;
@@ -295,40 +285,38 @@ export default function App() {
             setOfficialScores(fetchedScores);
             localStorage.setItem('polla_official_scores_2026', JSON.stringify(fetchedScores));
             logroSincronizarPartidos = true;
-            setSyncStatusMsg("¡Partidos y resultados cargados con éxito desde la tabla 'partidos' en Supabase! ✓");
+            setSyncStatusMsg("¡Partidos y resultados cargados con éxito desde tu VPS PostgreSQL! ✓");
           }
-        } else if (dbError) {
-          console.warn("Error en consulta a 'partidos':", dbError.message);
         }
-      } catch (err: any) {
-        console.warn("Fallo cargando de tabla 'partidos':", err.message || err);
       }
+    } catch (err: any) {
+      console.warn("Fallo cargando de tabla 'partidos' vía API:", err.message || err);
     }
 
-    // 2. Si falló la tabla 'partidos', intentar fallback a 'resultados_oficiales' como respaldo
-    if (!logroSincronizarPartidos && supabase && !esLocalMode) {
+    // 2. Si falló la tabla 'partidos', intentar fallback a '/api/resultados_oficiales' como respaldo
+    if (!logroSincronizarPartidos) {
       try {
-        const { data, error } = await supabase
-          .from('resultados_oficiales')
-          .select('partido_id, goles_local, goles_visitante, finalizado');
-        
-        if (!error && data && data.length > 0) {
-          const fetched: Record<string | number, { L: number; V: number; finalizado: boolean }> = {};
-          data.forEach(item => {
-            fetched[item.partido_id] = {
-              L: item.goles_local,
-              V: item.goles_visitante,
-              finalizado: item.finalizado
-            };
-          });
-          setOfficialScores(fetched);
-          localStorage.setItem('polla_official_scores_2026', JSON.stringify(fetched));
-          setSyncStatusMsg("Marcadores cargados desde la tabla 'resultados_oficiales'. ✓");
-          setIsSyncingScores(false);
-          return;
+        const response = await fetch('/api/resultados_oficiales');
+        if (response.ok) {
+          const data = await response.json();
+          if (data && data.length > 0) {
+            const fetched: Record<string | number, { L: number; V: number; finalizado: boolean }> = {};
+            data.forEach((item: any) => {
+              fetched[item.partido_id] = {
+                L: item.goles_local,
+                V: item.goles_visitante,
+                finalizado: item.finalizado
+              };
+            });
+            setOfficialScores(fetched);
+            localStorage.setItem('polla_official_scores_2026', JSON.stringify(fetched));
+            setSyncStatusMsg("Marcadores cargados desde la tabla 'resultados_oficiales'. ✓");
+            setIsSyncingScores(false);
+            return;
+          }
         }
       } catch (err: any) {
-        console.warn("No se pudo cargar de Supabase 'resultados_oficiales'.", err.message);
+        console.warn("No se pudo cargar de Postgres 'resultados_oficiales'.", err.message);
       }
     }
 
@@ -343,7 +331,7 @@ export default function App() {
       if (saved) {
         setSyncStatusMsg("Sincronizado. Marcadores cargados de memoria local offline.");
       } else {
-        setSyncStatusMsg("Sincronizado. Aún no hay conexión a Supabase, mostrando datos de demostración.");
+        setSyncStatusMsg("Sincronizado. Mostrando datos de demostración.");
       }
     } catch (e) {
       setSyncStatusMsg("Sincronización lista.");
@@ -370,15 +358,11 @@ export default function App() {
           setNombreInput(queryName);
           localStorage.setItem(`polla_nombre_${whatsappId}`, queryName);
           
-          if (!esLocalMode && supabase) {
-            await supabase
-              .from('perfiles')
-              .upsert({
-                whatsapp_id: whatsappId,
-                nombre: queryName,
-                updated_at: new Date().toISOString()
-              }, { onConflict: 'whatsapp_id' });
-          }
+          await fetch('/api/perfiles', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ whatsappId, nombre: queryName })
+          });
           setNombreSavedMsg(true);
           setTimeout(() => setNombreSavedMsg(false), 3000);
           return;
@@ -398,27 +382,19 @@ export default function App() {
         console.error("Error leyendo LocalStorage para nombre:", e);
       }
 
-      if (esLocalMode || !supabase) return;
-
-      // 2. Intentar descargar de Supabase
+      // 2. Intentar descargar del VPS PostgreSQL
       try {
-        const { data, error } = await supabase
-          .from('perfiles')
-          .select('nombre')
-          .eq('whatsapp_id', whatsappId)
-          .maybeSingle();
-
-        if (error) {
-          throw error;
-        }
-
-        if (data && data.nombre) {
-          setPersonaNombre(data.nombre);
-          setNombreInput(data.nombre);
-          localStorage.setItem(`polla_nombre_${whatsappId}`, data.nombre);
+        const response = await fetch(`/api/perfiles/${whatsappId}`);
+        if (response.ok) {
+          const data = await response.json();
+          if (data && data.nombre) {
+            setPersonaNombre(data.nombre);
+            setNombreInput(data.nombre);
+            localStorage.setItem(`polla_nombre_${whatsappId}`, data.nombre);
+          }
         }
       } catch (err: any) {
-        console.warn("No se pudo cargar el nombre desde Supabase perfiles (puede que falte crear la tabla).", err.message);
+        console.warn("No se pudo cargar el nombre desde VPS perfiles.", err.message);
       }
     };
 
@@ -440,31 +416,25 @@ export default function App() {
       console.error(e);
     }
 
-    if (esLocalMode || !supabase) {
-      setNombreSavedMsg(true);
-      setTimeout(() => setNombreSavedMsg(false), 2000);
-      return;
-    }
-
     setIsSavingNombre(true);
     try {
-      const { error } = await supabase
-        .from('perfiles')
-        .upsert({
-          whatsapp_id: whatsappId,
-          nombre: nuevoNombre,
-          updated_at: new Date().toISOString()
-        }, { onConflict: 'whatsapp_id' });
+      const response = await fetch('/api/perfiles', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ whatsappId, nombre: nuevoNombre })
+      });
 
-      if (error) {
-        throw error;
+      if (!response.ok) {
+        const errData = await response.json();
+        throw new Error(errData.error || "No se pudo guardar la información.");
       }
+
       setNombreError(null);
       setNombreSavedMsg(true);
       setTimeout(() => setNombreSavedMsg(false), 2000);
     } catch (err: any) {
-      console.error("Error directo al guardar nombre en Supabase 'perfiles':", err);
-      setNombreError(err.message || "No se pudo guardar en Supabase. Verifica que creaste la tabla 'perfiles'.");
+      console.error("Error directo al guardar nombre en VPS perfiles:", err);
+      setNombreError(err.message || "No se pudo guardar en el VPS.");
     } finally {
       setIsSavingNombre(false);
     }
@@ -482,7 +452,7 @@ export default function App() {
   }, [nombreInput, personaNombre]);
 
   // ============================================================================
-  // CARGA DE DATOS DESDE SUPABASE O LOCALSTORAGE
+  // CARGA DE DATOS DESDE POSTGRES VPS O LOCALSTORAGE AS FALLBACK
   // ============================================================================
   useEffect(() => {
     if (!whatsappId) return;
@@ -491,51 +461,26 @@ export default function App() {
       setIsLoading(true);
       setSupabaseError(null);
 
-      if (esLocalMode || !supabase) {
-        // Modo local: Leer desde localStorage usando el identificador de WhatsApp
-        try {
-          const saved = localStorage.getItem(`polla_apuestas_${whatsappId}`);
-          if (saved) {
-            setApuestas(JSON.parse(saved));
-          } else {
-            // Intenta migrar datos antiguos globales si existen
-            const legacy = localStorage.getItem('polla_predictions');
-            if (legacy) {
-              setApuestas(JSON.parse(legacy));
-            } else {
-              setApuestas({});
-            }
-          }
-        } catch (e) {
-          console.error("Error leyendo LocalStorage local:", e);
-        }
-        setIsLoading(false);
-        return;
-      }
-
-      // Modo Supabase: Carga directa para el whatsapp_id activo
+      // Carga directa para el whatsapp_id activo desde nuestro VPS Postgres seguro
       try {
-        const { data, error } = await supabase
-          .from('apuestas')
-          .select('partido_id, prediccion')
-          .eq('whatsapp_id', whatsappId);
-
-        if (error) {
-          throw error;
-        }
-
-        if (data) {
-          const loadedMap: Record<string | number, PrediccionType> = {};
-          data.forEach(item => {
-            loadedMap[item.partido_id] = item.prediccion as PrediccionType;
-          });
-          setApuestas(loadedMap);
-          // Actualizamos espejo de seguridad en localStorage
-          localStorage.setItem(`polla_apuestas_${whatsappId}`, JSON.stringify(loadedMap));
+        const response = await fetch(`/api/apuestas/${whatsappId}`);
+        if (response.ok) {
+          const data = await response.json();
+          if (data) {
+            const loadedMap: Record<string | number, PrediccionType> = {};
+            data.forEach((item: any) => {
+              loadedMap[item.partido_id] = item.prediccion as PrediccionType;
+            });
+            setApuestas(loadedMap);
+            // Actualizamos espejo de seguridad en localStorage
+            localStorage.setItem(`polla_apuestas_${whatsappId}`, JSON.stringify(loadedMap));
+          }
+        } else {
+          throw new Error("Respuesta de API no exitosa.");
         }
       } catch (err: any) {
-        console.error("Error al cargar de Supabase:", err);
-        setSupabaseError(`No se pudo conectar a Supabase (${err.message || String(err)}). Se están mostrando datos offline.`);
+        console.error("Error al cargar de Postgres VPS:", err);
+        setSupabaseError(`No se pudo conectar a tu VPS PostgreSQL (${err.message || String(err)}). Se están mostrando datos offline.`);
         
         // Fallback robusto a localStorage
         try {
@@ -1114,33 +1059,25 @@ export default function App() {
       setSavingApuesta(null);
     }, 200);
 
-    // 2. Intentar subir inmediatamente a Supabase si está disponible
-    if (esLocalMode || !supabase) {
-      return; // Fin en modo local
-    }
-
+    // 2. Intentar subir inmediatamente al VPS PostgreSQL seguro
     try {
-      let dbPartidoId: string | number = partidoId;
-      const parsedNum = Number(partidoId);
-      if (!isNaN(parsedNum) && String(parsedNum) === String(partidoId).trim()) {
-        dbPartidoId = parsedNum;
-      }
+      const response = await fetch('/api/apuestas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          whatsappId,
+          partidoId: Number(partidoId) || partidoId,
+          prediccion: prediction
+        })
+      });
 
-      const { error } = await supabase
-        .from('apuestas')
-        .upsert({
-          whatsapp_id: whatsappId,
-          partido_id: dbPartidoId,
-          prediccion: prediction,
-          updated_at: new Date().toISOString()
-        }, { onConflict: 'whatsapp_id,partido_id' });
-
-      if (error) {
-        throw error;
+      if (!response.ok) {
+        const errData = await response.json();
+        throw new Error(errData.error || 'Error en servidor VPS');
       }
     } catch (err: any) {
-      console.error("Error guardando en Supabase:", err);
-      setSupabaseError(`No se pudo subir a Supabase (${err.message || String(err)}). Tu cambio se guardó localmente en este navegador.`);
+      console.error("Error guardando en VPS PostgreSQL:", err);
+      setSupabaseError(`No se pudo subir a tu VPS PostgreSQL (${err.message || String(err)}). Se guardó localmente.`);
     }
   };
 
@@ -1180,36 +1117,36 @@ export default function App() {
       console.error(err);
     }
 
-    if (!esLocalMode && supabase) {
-      setIsLoading(true);
-      try {
-        const batchData = Object.entries(newApuestas).map(([partidoId, prediction]) => {
-          let dbPartidoId: string | number = partidoId;
-          const parsedNum = Number(partidoId);
-          if (!isNaN(parsedNum) && String(parsedNum) === String(partidoId).trim()) {
-            dbPartidoId = parsedNum;
-          }
-          return {
-            whatsapp_id: whatsappId,
-            partido_id: dbPartidoId,
-            prediccion: prediction,
-            updated_at: new Date().toISOString()
-          };
-        });
-
-        const { error } = await supabase
-          .from('apuestas')
-          .upsert(batchData, { onConflict: 'whatsapp_id,partido_id' });
-
-        if (error) {
-          throw error;
+    setIsLoading(true);
+    try {
+      const batchData = Object.entries(newApuestas).map(([partidoId, prediction]) => {
+        let dbPartidoId: string | number = partidoId;
+        const parsedNum = Number(partidoId);
+        if (!isNaN(parsedNum) && String(parsedNum) === String(partidoId).trim()) {
+          dbPartidoId = parsedNum;
         }
-      } catch (err: any) {
-        console.error("Error guardando autocompletado en Supabase:", err);
-        setSupabaseError(`No se pudo subir a Supabase (${err.message || String(err)}). Se guardaron tus pronósticos de forma local.`);
-      } finally {
-        setIsLoading(false);
+        return {
+          whatsapp_id: whatsappId,
+          partido_id: dbPartidoId,
+          prediccion: prediction
+        };
+      });
+
+      const response = await fetch('/api/apuestas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apuestas: batchData })
+      });
+
+      if (!response.ok) {
+        const errData = await response.json();
+        throw new Error(errData.error || 'Error al guardar lote en VPS');
       }
+    } catch (err: any) {
+      console.error("Error guardando autocompletado en VPS:", err);
+      setSupabaseError(`No se pudo subir a tu VPS PostgreSQL (${err.message || String(err)}). Se guardaron localmente.`);
+    } finally {
+      setIsLoading(false);
     }
   };
 
