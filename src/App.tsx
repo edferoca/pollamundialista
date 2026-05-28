@@ -111,6 +111,7 @@ export default function App() {
   const [savingApuesta, setSavingApuesta] = useState<string | number | null>(null);
   const [recentSaved, setRecentSaved] = useState<Record<string | number, string>>({});
   const [randomizedSuccess, setRandomizedSuccess] = useState<boolean>(false);
+  const [isSavingRandom, setIsSavingRandom] = useState<boolean>(false);
 
   // Pestaña activa ('predicciones' | 'resultados')
   const [viewMode, setViewMode] = useState<'predicciones' | 'resultados'>('predicciones');
@@ -1098,6 +1099,8 @@ export default function App() {
   const handleAutoFillRandomPredictions = async () => {
     if (!whatsappId) return;
 
+    setIsSavingRandom(true);
+
     const listToRandomize = initialPartidos;
     const newApuestas = { ...apuestas };
 
@@ -1120,7 +1123,6 @@ export default function App() {
       console.error(err);
     }
 
-    setIsLoading(true);
     try {
       const batchData = Object.entries(newApuestas)
         .filter(([partidoId, prediction]) => {
@@ -1149,7 +1151,7 @@ export default function App() {
       console.error("Error guardando autocompletado en VPS:", err);
       setSupabaseError(`No se pudo subir a tu VPS PostgreSQL (${err.message || String(err)}). Se guardaron localmente.`);
     } finally {
-      setIsLoading(false);
+      setIsSavingRandom(false);
     }
   };
 
@@ -1956,6 +1958,56 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {/* Overlay de Carga y Sincronización de Autocompletado del Lote */}
+      <AnimatePresence>
+        {isSavingRandom && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-[#010a05]/95 backdrop-blur-md flex items-center justify-center z-50 p-6 font-sans"
+          >
+            <motion.div
+              initial={{ scale: 0.9, y: 15 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.9, y: 15 }}
+              className="bg-slate-900 border-2 border-emerald-500/50 rounded-2xl p-8 max-w-sm w-full text-center shadow-2xl relative overflow-hidden"
+            >
+              {/* Decorative background radial glows */}
+              <div className="absolute -top-24 -left-24 w-48 h-48 bg-emerald-500/20 rounded-full blur-3xl pointer-events-none"></div>
+              <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-[#ebd635]/20 rounded-full blur-3xl pointer-events-none"></div>
+
+              <div className="relative z-10 flex flex-col items-center">
+                <div className="w-16 h-16 rounded-full bg-emerald-500/10 border-2 border-emerald-500/30 flex items-center justify-center mb-6">
+                  <RefreshCw className="w-8 h-8 text-[#ebd635] animate-spin" />
+                </div>
+
+                <h3 className="text-[#ebd635] font-black text-lg uppercase tracking-wider mb-2">
+                  Guardando Pronósticos
+                </h3>
+                
+                <p className="text-white text-sm font-medium mb-4 leading-relaxed font-sans">
+                  Completando los <span className="text-emerald-400 font-bold">104 partidos</span> al azar y subiendo los resultados a tu base de datos de forma segura...
+                </p>
+
+                <div className="w-full bg-white/5 border border-white/10 rounded-full h-1.5 overflow-hidden mb-5">
+                  <motion.div 
+                    className="bg-gradient-to-r from-emerald-500 to-[#ebd635] h-full"
+                    initial={{ width: "0%" }}
+                    animate={{ width: "100%" }}
+                    transition={{ duration: 3, ease: "easeInOut" }}
+                  />
+                </div>
+
+                <p className="text-[10px] uppercase font-mono font-bold tracking-widest text-[#ebd635]/70">
+                  Por favor, no cierres esta ventana
+                </p>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
     </div>
   );

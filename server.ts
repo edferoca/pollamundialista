@@ -296,22 +296,35 @@ app.post('/api/apuestas', async (req, res) => {
   try {
     const { whatsappId, partidoId, prediccion, apuestas } = req.body;
 
-    // Soporte para batch insert (arreglo de apuestas)
+    // Soporte para batch insert (arreglo de apuestas) con consulta única bulk optimizada
     if (apuestas && Array.isArray(apuestas)) {
-      await client.query('BEGIN');
-      for (const item of apuestas) {
-        if (!item.whatsapp_id || item.partido_id === undefined || !item.prediccion) {
-          continue;
+      const validItems = apuestas.filter(
+        item => item.whatsapp_id && item.partido_id !== undefined && item.prediccion
+      );
+
+      if (validItems.length > 0) {
+        const values: any[] = [];
+        const valueStrings: string[] = [];
+        let index = 1;
+
+        for (const item of validItems) {
+          valueStrings.push(`($${index}, $${index + 1}, $${index + 2}, NOW())`);
+          values.push(item.whatsapp_id, Number(item.partido_id), item.prediccion);
+          index += 3;
         }
-        await client.query(`
+
+        const queryText = `
           INSERT INTO apuestas (whatsapp_id, partido_id, prediccion, updated_at)
-          VALUES ($1, $2, $3, NOW())
+          VALUES ${valueStrings.join(', ')}
           ON CONFLICT (whatsapp_id, partido_id)
           DO UPDATE SET prediccion = EXCLUDED.prediccion, updated_at = NOW()
-        `, [item.whatsapp_id, Number(item.partido_id), item.prediccion]);
+        `;
+
+        await client.query('BEGIN');
+        await client.query(queryText, values);
+        await client.query('COMMIT');
       }
-      await client.query('COMMIT');
-      return res.json({ success: true, count: apuestas.length });
+      return res.json({ success: true, count: validItems.length });
     }
 
     // Soporte para single insert
