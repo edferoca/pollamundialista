@@ -1304,6 +1304,58 @@ export default function App() {
       {/* Grid del contenido principal */}
       <main className="flex-grow max-w-4xl w-full mx-auto px-4 py-6 flex flex-col relative z-10">
 
+        {/* PANEL DE ESTADO Y DIAGNÓSTICO DE BASE DE DATOS POSTGRESQL */}
+        <div className="mb-4 bg-slate-950/80 border border-emerald-500/30 rounded-2xl p-4 shadow-2xl relative overflow-hidden backdrop-blur-md">
+          {/* Fondo estético */}
+          <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/5 rounded-full filter blur-2xl pointer-events-none"></div>
+          
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className={`p-2.5 rounded-xl border ${postgresStatus.isConnected ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-400' : 'bg-rose-500/10 border-rose-500/40 text-rose-300'}`}>
+                <Database className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="text-xs font-black uppercase text-white tracking-wider font-sans">
+                    Diagnóstico de Servidor PostgreSQL
+                  </h3>
+                  <span className={`inline-flex items-center gap-1 text-[9px] uppercase font-mono font-bold px-2 py-0.5 rounded-full border ${postgresStatus.isConnected ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400' : 'bg-rose-500/10 border-rose-500/20 text-rose-300 animate-pulse'}`}>
+                    <span className={`w-1.5 h-1.5 rounded-full ${postgresStatus.isConnected ? 'bg-emerald-500' : 'bg-rose-400'}`}></span>
+                    {postgresStatus.isConnected ? 'CONECTADO REAL' : 'DESCONECTADO'}
+                  </span>
+                </div>
+                
+                <p className="text-[11px] text-gray-300 mt-1 max-w-xl leading-relaxed">
+                  {postgresStatus.isConnected 
+                    ? `¡Conexión establecida con éxito! Almacenando de forma persistente en host "${postgresStatus.host}" y base de datos "${postgresStatus.name}". Los datos de los usuarios se sincronizan automáticamente.`
+                    : `No se puede conectar al servidor PostgreSQL en ${postgresStatus.host || '2.25.130.164'}. Se está usando almacenamiento local temporal autónomo. Asegúrese de que el puerto 5432 esté abierto a internet y la contraseña sea válida.`}
+                </p>
+
+                {postgresStatus.error && !postgresStatus.isConnected && (
+                  <div className="mt-2 text-[10px] bg-rose-950/40 border border-rose-900/35 text-rose-200 px-2 py-1 rounded font-mono break-all">
+                    <strong>Motivo:</strong> {postgresStatus.error}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 w-full md:w-auto mt-2 md:mt-0">
+              <button
+                type="button"
+                onClick={async () => {
+                  setSyncStatusMsg("Verificando conexión con el servidor...");
+                  await checkDatabaseStatus();
+                  await fetchOfficialScores();
+                }}
+                className="w-full md:w-auto bg-emerald-950 hover:bg-emerald-900 border border-emerald-800/45 text-emerald-300 text-[10px] uppercase font-black tracking-wider px-3.5 py-2 rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 select-none"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Probar Enlace</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
         {/* MÓDULO DE IDENTIFICACIÓN DE WHATSAPP */}
         <div className="bg-white/18 border border-white/30 p-4 rounded-2xl mb-4 relative overflow-hidden shadow-xl backdrop-blur-lg transition-all duration-300">
           {/* Luz sutil de fondo */}
