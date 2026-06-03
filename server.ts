@@ -201,6 +201,22 @@ async function initDatabase() {
     // Forzar actualización/alteración de columnas si las tablas ya existían con un esquema obsoleto o parcial
     try {
       await pool.query(`
+        ALTER TABLE partidos ALTER COLUMN home_team DROP NOT NULL;
+      `);
+    } catch (e) {}
+    try {
+      await pool.query(`
+        ALTER TABLE partidos ALTER COLUMN away_team DROP NOT NULL;
+      `);
+    } catch (e) {}
+    try {
+      await pool.query(`
+        ALTER TABLE partidos ALTER COLUMN date DROP NOT NULL;
+      `);
+    } catch (e) {}
+
+    try {
+      await pool.query(`
         ALTER TABLE partidos ADD COLUMN IF NOT EXISTS equipo_local TEXT;
         ALTER TABLE partidos ADD COLUMN IF NOT EXISTS equipo_visitante TEXT;
         ALTER TABLE partidos ADD COLUMN IF NOT EXISTS fecha_hora TIMESTAMP WITH TIME ZONE DEFAULT NOW();
