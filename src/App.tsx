@@ -1101,7 +1101,7 @@ export default function App() {
 
     setIsSavingRandom(true);
 
-    const listToRandomize = initialPartidos;
+    const listToRandomize = partidos.length > 0 ? partidos : initialPartidos;
     const newApuestas = { ...apuestas };
 
     listToRandomize.forEach(p => {
@@ -1124,10 +1124,14 @@ export default function App() {
     }
 
     try {
+      const validMatchIds = new Set(listToRandomize.map(p => p.id));
       const batchData = Object.entries(newApuestas)
         .filter(([partidoId, prediction]) => {
           const numericId = Number(partidoId);
-          return !isNaN(numericId) && numericId > 0 && (prediction === 'LOCAL' || prediction === 'EMPATE' || prediction === 'VISITANTE');
+          return !isNaN(numericId) && 
+                 numericId > 0 && 
+                 validMatchIds.has(numericId) &&
+                 (prediction === 'LOCAL' || prediction === 'EMPATE' || prediction === 'VISITANTE');
         })
         .map(([partidoId, prediction]) => {
           return {

@@ -35,50 +35,8 @@ pool.connect((err, client, release) => {
   }
 });
 
-async function initDatabase() {
+async function ensureMatchesExist() {
   try {
-    console.log('🔄 Inicializando base de datos en VPS PostgreSQL...');
-    
-    // Crear tablas si no existen
-    await pool.query(`
-      CREATE TABLE IF NOT EXISTS perfiles (
-        whatsapp_id TEXT PRIMARY KEY,
-        nombre TEXT NOT NULL,
-        updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-      );
-
-      CREATE TABLE IF NOT EXISTS resultados_oficiales (
-        partido_id INTEGER PRIMARY KEY,
-        goles_local INTEGER NOT NULL,
-        goles_visitante INTEGER NOT NULL,
-        finalizado BOOLEAN NOT NULL DEFAULT false,
-        updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-      );
-
-      CREATE TABLE IF NOT EXISTS apuestas (
-        whatsapp_id TEXT NOT NULL,
-        partido_id INTEGER NOT NULL,
-        prediccion TEXT NOT NULL,
-        updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-        PRIMARY KEY (whatsapp_id, partido_id)
-      );
-
-      CREATE TABLE IF NOT EXISTS partidos (
-        id INTEGER PRIMARY KEY,
-        equipo_local TEXT NOT NULL,
-        equipo_visitante TEXT NOT NULL,
-        fecha_hora TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-        fase TEXT NOT NULL DEFAULT 'Fase de Grupos',
-        estado TEXT NOT NULL DEFAULT 'pendiente',
-        marcador_local INTEGER,
-        marcador_visitante INTEGER,
-        updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
-      );
-    `);
-    console.log('✅ Tablas verificadas/creadas con éxito.');
-
-    // Ejecutar la inserción de partidos iniciales con "ON CONFLICT (id) DO NOTHING" de forma incondicional.
-    // Esto asegura que si algún partido de los 104 no existe (por ejemplo, los del 20 al 104), se cargue automáticamente.
     console.log('⚡ Sincronizando partidos oficiales (104 encuentros de la Copa Mundial)...');
     await pool.query(`
       INSERT INTO partidos (id, equipo_local, equipo_visitante, fecha_hora, fase, estado, marcador_local, marcador_visitante) VALUES
@@ -186,20 +144,117 @@ async function initDatabase() {
       (102, 'Ganador 98', 'Ganador 100', '2026-07-17 19:00:00+00', 'Semifinales', 'pendiente', NULL, NULL),
       (103, 'Perdedor 101', 'Perdedor 102', '2026-07-18 15:00:00+00', 'Tercer Puesto', 'pendiente', NULL, NULL),
       (104, 'Ganador 101', 'Ganador 102', '2026-07-19 19:00:00+00', 'Gran Final', 'pendiente', NULL, NULL)
-      ON CONFLICT (id) DO NOTHING;
+      ON CONFLICT (id) DO UPDATE SET 
+        equipo_local = EXCLUDED.equipo_local, 
+        equipo_visitante = EXCLUDED.equipo_visitante, 
+        fecha_hora = EXCLUDED.fecha_hora, 
+        fase = EXCLUDED.fase;
     `);
     console.log('✅ Todos los partidos oficiales de la base de datos están completamente sincronizados.');
+  } catch (err: any) {
+    console.error('❌ Error forzando sincronización de partidos:', err.message || err);
+  }
+}
+
+async function initDatabase() {
+  try {
+    console.log('🔄 Inicializando base de datos en VPS PostgreSQL...');
+    
+    // Crear tablas si no existen
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS perfiles (
+        whatsapp_id TEXT PRIMARY KEY,
+        nombre TEXT NOT NULL,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS resultados_oficiales (
+        partido_id INTEGER PRIMARY KEY,
+        goles_local INTEGER NOT NULL,
+        goles_visitante INTEGER NOT NULL,
+        finalizado BOOLEAN NOT NULL DEFAULT false,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+      );
+
+      CREATE TABLE IF NOT EXISTS apuestas (
+        whatsapp_id TEXT NOT NULL,
+        partido_id INTEGER NOT NULL,
+        prediccion TEXT NOT NULL,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+        PRIMARY KEY (whatsapp_id, partido_id)
+      );
+
+      CREATE TABLE IF NOT EXISTS partidos (
+        id INTEGER PRIMARY KEY,
+        equipo_local TEXT NOT NULL,
+        equipo_visitante TEXT NOT NULL,
+        fecha_hora TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+        fase TEXT NOT NULL DEFAULT 'Fase de Grupos',
+        estado TEXT NOT NULL DEFAULT 'pendiente',
+        marcador_local INTEGER,
+        marcador_visitante INTEGER,
+        updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+      );
+    `);
+    console.log('✅ Tablas verificadas/creadas con éxito.');
+
+    // Forzar actualización/alteración de columnas si las tablas ya existían con un esquema obsoleto o parcial
+    try {
+      await pool.query(`
+        ALTER TABLE partidos ADD COLUMN IF NOT EXISTS equipo_local TEXT;
+        ALTER TABLE partidos ADD COLUMN IF NOT EXISTS equipo_visitante TEXT;
+        ALTER TABLE partidos ADD COLUMN IF NOT EXISTS fecha_hora TIMESTAMP WITH TIME ZONE DEFAULT NOW();
+        ALTER TABLE partidos ADD COLUMN IF NOT EXISTS fase TEXT NOT NULL DEFAULT 'Fase de Grupos';
+        ALTER TABLE partidos ADD COLUMN IF NOT EXISTS estado TEXT NOT NULL DEFAULT 'pendiente';
+        ALTER TABLE partidos ADD COLUMN IF NOT EXISTS marcador_local INTEGER;
+        ALTER TABLE partidos ADD COLUMN IF NOT EXISTS marcador_visitante INTEGER;
+        ALTER TABLE partidos ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();
+      `);
+      console.log('✅ Columnas de la tabla [partidos] verificadas de forma resiliente.');
+    } catch (colErr: any) {
+      console.warn('⚠️ Nota sobre columnas de tabla "partidos":', colErr.message || colErr);
+    }
+
+    try {
+      await pool.query(`
+        ALTER TABLE apuestas ADD COLUMN IF NOT EXISTS whatsapp_id TEXT;
+        ALTER TABLE apuestas ADD COLUMN IF NOT EXISTS partido_id INTEGER;
+        ALTER TABLE apuestas ADD COLUMN IF NOT EXISTS prediccion TEXT;
+        ALTER TABLE apuestas ADD COLUMN IF NOT EXISTS updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW();
+      `);
+      console.log('✅ Columnas de la tabla [apuestas] verificadas de forma resiliente.');
+    } catch (colErr: any) {
+      console.warn('⚠️ Nota sobre columnas de tabla "apuestas":', colErr.message || colErr);
+    }
+
+    // Ejecutar la inserción e inserción/actualización de los encuentros iniciales
+    await ensureMatchesExist();
+    
+    // Logging rápido del estado de partidos
+    const countCheck = await pool.query('SELECT COUNT(*) FROM partidos');
+    console.log(`📊 [Base de Datos Postgres] La tabla "partidos" tiene actualmente ${countCheck.rows[0].count} registros.`);
   } catch (error) {
     console.error('❌ Error en inicialización de base de datos:', error);
   }
 }
 
 // ==========================================
-// RUTA DE API 1: Obtener todos los partidos
+// RUTA DE API 1: Obtener todos los partidos (Resiliente y Auto-curativa)
 // ==========================================
 app.get('/api/partidos', async (req, res) => {
   try {
     const result = await pool.query('SELECT * FROM partidos ORDER BY id ASC');
+    console.log(`📡 [API GET /api/partidos] Encontrados ${result.rows.length} partidos de la base de datos.`);
+    
+    // Si la base de datos tiene menos de los 104 partidos requeridos oficiales, forzar sincronización curativa al vuelo
+    if (result.rows.length < 104) {
+      console.log(`⚠️ Se detectaron solo ${result.rows.length} partidos. Forzando autocuración al vuelo...`);
+      await ensureMatchesExist();
+      const newResult = await pool.query('SELECT * FROM partidos ORDER BY id ASC');
+      console.log(`📡 [API GET /api/partidos] Autocuración completada. Ahora retornando ${newResult.rows.length} partidos.`);
+      return res.json(newResult.rows);
+    }
+    
     res.json(result.rows);
   } catch (error: any) {
     console.error('Error cargando partidos:', error);
