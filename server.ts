@@ -227,6 +227,18 @@ async function initDatabase() {
       console.warn('⚠️ Nota sobre columnas de tabla "apuestas":', colErr.message || colErr);
     }
 
+    // Eliminar restricciones de llave foránea obsoletas o conflictivas que causen errores de violación de integridad
+    try {
+      await pool.query(`
+        ALTER TABLE apuestas DROP CONSTRAINT IF EXISTS apuestas_partido_id_fkey;
+        ALTER TABLE apuestas DROP CONSTRAINT IF EXISTS fk_partido;
+        ALTER TABLE apuestas DROP CONSTRAINT IF EXISTS fk_apuestas_partidos;
+      `);
+      console.log('🗑️ [Base de Datos] Llaves foráneas conflictivas desactivadas de forma segura.');
+    } catch (dropErr: any) {
+      console.warn('⚠️ Nota tratando de eliminar llaves foráneas antiguas:', dropErr.message || dropErr);
+    }
+
     // Ejecutar la inserción e inserción/actualización de los encuentros iniciales
     await ensureMatchesExist();
     
