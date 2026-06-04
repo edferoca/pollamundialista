@@ -1784,9 +1784,6 @@ export default function App() {
                               <span className="text-3xl mb-1 filter drop-shadow">
                                 {getFlagEmoji(partido.equipo_local, partido, true)}
                               </span>
-                              <span className="font-mono font-bold text-xs text-slate-100 tracking-tight leading-none uppercase">
-                                {getTeamInitials(partido.equipo_local)}
-                              </span>
                               <span className="text-[9.5px] text-gray-400 mt-1.5 truncate max-w-[85px]" title={partido.equipo_local}>
                                 {partido.equipo_local}
                               </span>
@@ -1827,9 +1824,6 @@ export default function App() {
                             >
                               <span className="text-3xl mb-1 filter drop-shadow">
                                 {getFlagEmoji(partido.equipo_visitante, partido, false)}
-                              </span>
-                              <span className="font-mono font-bold text-xs text-slate-100 tracking-tight leading-none uppercase">
-                                {getTeamInitials(partido.equipo_visitante)}
                               </span>
                               <span className="text-[9.5px] text-gray-400 mt-1.5 truncate max-w-[85px]" title={partido.equipo_visitante}>
                                 {partido.equipo_visitante}
