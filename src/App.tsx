@@ -166,6 +166,30 @@ export default function App() {
   // Estado para simular resultados de demostración (apagado por defecto)
   const [simulateResults, setSimulateResults] = useState<boolean>(false);
 
+  // Estados para el bloqueo automático de predicciones (Hora Colombia del primer partido)
+  // El primer partido (México vs Sudáfrica) es el 11 de junio de 2026 a las 13:00 UTC (08:00 AM Hora de Colombia / COT).
+  const FIRST_MATCH_DATE = new Date('2026-06-11T13:00:00Z');
+  
+  const [simulatePredictionsLocked, setSimulatePredictionsLocked] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('polla_simulate_predictions_locked') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const isPredictionsLocked = simulatePredictionsLocked || (new Date().getTime() >= FIRST_MATCH_DATE.getTime());
+
+  const handleToggleSimulateLock = () => {
+    try {
+      const newVal = !simulatePredictionsLocked;
+      setSimulatePredictionsLocked(newVal);
+      localStorage.setItem('polla_simulate_predictions_locked', String(newVal));
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   // Marcadores reales oficiales (por defecto vacíos porque no ha empezado el mundial real de 2026)
   const [officialScores, setOfficialScores] = useState<Record<string | number, { L: number; V: number; finalizado: boolean }>>(() => {
     try {
@@ -1044,6 +1068,11 @@ export default function App() {
   const handleMakePrediction = async (partidoId: string | number, prediction: PrediccionType) => {
     if (!whatsappId) return;
 
+    if (isPredictionsLocked) {
+      alert("La fase de pronósticos está oficialmente cerrada porque la Copa Mundial 2026 ya ha comenzado.");
+      return;
+    }
+
     setSavingApuesta(partidoId);
 
     // 1. Guardar de forma optimista e instantánea en el estado y localStorage
@@ -1098,6 +1127,11 @@ export default function App() {
 
   const handleAutoFillRandomPredictions = async () => {
     if (!whatsappId) return;
+
+    if (isPredictionsLocked) {
+      alert("La fase de pronósticos está oficialmente cerrada porque la Copa Mundial 2026 ya ha comenzado.");
+      return;
+    }
 
     setIsSavingRandom(true);
 
@@ -1470,11 +1504,12 @@ export default function App() {
             </div>
           )}
 
-          {/* Botón movido para abajo que ocupa todo el ancho de la sección */}
+          {/* Botón de guardar sesión */}
           <div className="mt-4 relative z-10">
             <button
               onClick={handleCloseSession}
-              className="w-full bg-gradient-to-r from-rose-700 via-rose-600 to-red-700 hover:from-rose-600 hover:to-red-650 border border-rose-500/30 text-white font-bold text-xs py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-md select-none font-sans tracking-wide active:scale-95"
+              disabled={isPredictionsLocked}
+              className={`w-full bg-gradient-to-r from-rose-700 via-rose-600 to-red-700 hover:from-rose-600 hover:to-red-650 border border-rose-500/30 text-white font-bold text-xs py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-md select-none font-sans tracking-wide active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed`}
             >
               <Lock className="w-3.5 h-3.5" />
               <span>Cerrar y Guardar Pronósticos</span>
@@ -1635,7 +1670,7 @@ export default function App() {
         )}
 
         {/* Ayuda Inteligente de Relleno Aleatorio */}
-        {viewMode === 'predicciones' && (
+        {viewMode === 'predicciones' && !isPredictionsLocked && (
           <div className="bg-[#051e0e]/85 border border-emerald-500/40 p-4 sm:p-5 rounded-2xl mb-4 shadow-xl relative overflow-hidden backdrop-blur-md">
             {/* Ambient gold-green backlight */}
             <div className="absolute -top-12 -right-12 w-28 h-28 bg-emerald-500/10 rounded-full filter blur-xl pointer-events-none"></div>
@@ -1680,8 +1715,83 @@ export default function App() {
           </div>
         )}
 
+        {/* Mensaje de Fase de Pronósticos Cerrada */}
+        {viewMode === 'predicciones' && isPredictionsLocked && (
+          <motion.div
+            initial={{ opacity: 0, y: 15 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+            className="bg-gradient-to-br from-[#0c2e17] via-[#051b0d] to-[#010905] border border-emerald-500/30 p-6 sm:p-8 rounded-2xl text-center shadow-2xl relative overflow-hidden my-6 select-none"
+          >
+            {/* Destellos de luz decorativos de fondo */}
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-72 h-72 bg-emerald-500/10 rounded-full filter blur-3xl pointer-events-none"></div>
+            <div className="absolute -bottom-24 -right-24 w-40 h-40 bg-[#ebd635]/10 rounded-full filter blur-2xl pointer-events-none"></div>
+
+            <div className="relative z-10 flex flex-col items-center">
+              {/* Candado dorado con aura brillante */}
+              <div className="relative mb-6">
+                <div className="absolute inset-0 bg-[#ebd635]/20 rounded-full filter blur-xl animate-pulse"></div>
+                <div className="bg-gradient-to-br from-[#ebd635]/35 to-amber-500/20 text-[#ebd635] p-5 rounded-full border-2 border-[#ebd635]/50 shadow-[0_0_20px_rgba(235,214,53,0.25)] animate-bounce-slow shrink-0 relative z-10">
+                  <Lock className="w-10 h-10 filter drop-shadow-[0_2px_8px_rgba(235,214,53,0.3)]" />
+                </div>
+              </div>
+
+              {/* Títulos elegantes */}
+              <h3 className="font-display font-black text-2xl sm:text-3xl text-transparent bg-clip-text bg-gradient-to-r from-white via-amber-200 to-[#ebd635] uppercase tracking-tight leading-none font-bold">
+                Fase de Pronósticos Cerrada
+              </h3>
+              <p className="text-[10px] text-emerald-400 font-mono tracking-widest uppercase font-black mt-2.5 bg-emerald-500/10 border border-emerald-500/20 px-3 py-1 rounded-full w-fit">
+                ⚽ Plazo Oficial Expirado ⚽
+              </p>
+
+              {/* Mensaje descriptivo súper bonito */}
+              <p className="text-xs sm:text-sm text-gray-300 mt-5 leading-relaxed max-w-xl font-sans">
+                ¡El Mundial 2026 ya ha comenzado! 🎉 Desde la familia <strong className="text-emerald-300">Eym</strong> te deseamos la mejor de las suertes. 🥳
+              </p>
+
+              <div className="w-full max-w-lg mt-6 p-4 rounded-xl bg-black/40 border border-white/5 text-left flex flex-col gap-3">
+                <div className="flex gap-3">
+                  <span className="text-xl shrink-0">🛡️</span>
+                  <div>
+                    <h4 className="text-[10px] font-mono text-[#ebd635] uppercase font-black tracking-wider">Juego Seguro y Transparente</h4>
+                    <p className="text-[11px] text-slate-300 mt-1 leading-relaxed font-sans">
+                      Todas las plantillas han sido selladas en nuestra base de datos para garantizar absoluta transparencia y juego limpio histórico entre todos los participantes.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex gap-3 pt-3 border-t border-white/5">
+                  <span className="text-xl shrink-0">📊</span>
+                  <div>
+                    <h4 className="text-[10px] font-mono text-emerald-400 uppercase font-black tracking-wider">Tus Pronósticos Guardados</h4>
+                    <p className="text-[11px] text-slate-300 mt-1 leading-relaxed font-sans">
+                      Tienes un total de <strong className="text-emerald-300">{Object.keys(apuestas).length} pronósticos de 104</strong> partidos de la Copa Mundial asegurados. Puedes revisar el avance de aciertos y todos tus puntos en tiempo real en la pestaña de resultados.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Botón de acción destacado a ver Resultados */}
+              <div className="mt-8 w-full max-w-md">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('resultados')}
+                  className="w-full bg-gradient-to-r from-[#ebd635] to-[#dbc225] hover:brightness-110 border border-[#ebd635]/30 text-slate-950 font-black text-xs sm:text-sm py-4 px-6 rounded-2xl transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xl select-none font-sans uppercase tracking-tight active:scale-95 shadow-[#ebd635]/10 font-black"
+                >
+                  <span>📊 VER MIS RESULTADOS Y PUNTOS EN VIVO</span>
+                </button>
+              </div>
+
+              <div className="mt-6 text-[10px] text-slate-400 font-mono">
+                Usuario activo: <span className="text-emerald-300 bg-[#051c0e] border border-[#0d4727] px-2 py-0.5 rounded font-bold">{whatsappId}</span>
+              </div>
+            </div>
+          </motion.div>
+        )}
+
         {/* Acordeón de partidos por fases */}
-        <div className="flex flex-col gap-4">
+        {((viewMode === 'predicciones' && !isPredictionsLocked) || viewMode === 'resultados') && (
+          <div className="flex flex-col gap-4">
           {phasesList.map(phaseName => {
             const currentMatchesList = (viewMode === 'resultados' && partidos && partidos.length > 0) 
               ? partidos 
@@ -1952,17 +2062,20 @@ export default function App() {
             );
           })}
         </div>
+        )}
 
         {/* Botón idéntico al final de todas las elecciones */}
-        <div className="mt-8 mb-4 relative z-10">
-          <button
-            onClick={handleCloseSession}
-            className="w-full bg-gradient-to-r from-rose-700 via-rose-600 to-red-700 hover:from-rose-600 hover:to-red-650 border border-rose-500/30 text-white font-bold text-xs sm:text-sm py-4 px-6 rounded-2xl transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xl select-none font-sans tracking-wide active:scale-95 border-b-4 border-b-rose-900"
-          >
-            <Lock className="w-4 h-4" />
-            <span>CERRAR Y GUARDAR PRONÓSTICOS</span>
-          </button>
-        </div>
+        {viewMode === 'predicciones' && !isPredictionsLocked && (
+          <div className="mt-8 mb-4 relative z-10">
+            <button
+              onClick={handleCloseSession}
+              className="w-full bg-gradient-to-r from-rose-700 via-rose-600 to-red-700 hover:from-rose-600 hover:to-red-650 border border-rose-500/30 text-white font-bold text-xs sm:text-sm py-4 px-6 rounded-2xl transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xl select-none font-sans tracking-wide active:scale-95 border-b-4 border-b-rose-900"
+            >
+              <Lock className="w-4 h-4" />
+              <span>CERRAR Y GUARDAR PRONÓSTICOS</span>
+            </button>
+          </div>
+        )}
 
       </main>
 
